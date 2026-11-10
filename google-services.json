@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "293933500070",
+    "project_id": "ficha-clinica-2a7be",
+    "storage_bucket": "ficha-clinica-2a7be.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:293933500070:web:e7c0a4df52783d9e881667",
+        "android_client_info": {
+          "package_name": "com.iamthejonyjona12.myapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaFSLmSSg7iAqRrEKMzKuyYYs2mx7WUmA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
