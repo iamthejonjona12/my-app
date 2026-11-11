@@ -13,6 +13,10 @@ interface Paciente {
   raza: string;
   color: string;
   edad: number;
+  dueno?: string;
+  latitud?: number;
+  longitud?: number;
+  direccion?: string;
 }
 
 export default function Pacientes() {
@@ -27,6 +31,10 @@ export default function Pacientes() {
   const [raza, setRaza] = useState("");
   const [color, setColor] = useState("");
   const [edad, setEdad] = useState("");
+  const [dueno, setDueno] = useState("");
+  const [latitud, setLatitud] = useState("");
+  const [longitud, setLongitud] = useState("");
+  const [direccion, setDireccion] = useState("");
 
   useEffect(() => {
     const pacientesRef = ref(database, 'pacientes');
@@ -40,6 +48,10 @@ export default function Pacientes() {
           raza: data[key].raza || '',
           color: data[key].color || '',
           edad: data[key].edad || 0,
+          dueno: data[key].dueno || '',
+          latitud: data[key].latitud || undefined,
+          longitud: data[key].longitud || undefined,
+          direccion: data[key].direccion || '',
         }));
         setPacientes(listaPacientes);
       } else {
@@ -82,6 +94,10 @@ export default function Pacientes() {
     setRaza(paciente.raza);
     setColor(paciente.color);
     setEdad(String(paciente.edad));
+    setDueno(paciente.dueno || '');
+    setLatitud(paciente.latitud ? String(paciente.latitud) : '');
+    setLongitud(paciente.longitud ? String(paciente.longitud) : '');
+    setDireccion(paciente.direccion || '');
   };
 
   const guardarEdicion = async () => {
@@ -99,6 +115,10 @@ export default function Pacientes() {
         raza: raza || '',
         color: color || '',
         edad: Math.min(Math.max(parseInt(edad, 10) || 0, 0), 50),
+        dueno: dueno || '',
+        latitud: latitud ? parseFloat(latitud) : undefined,
+        longitud: longitud ? parseFloat(longitud) : undefined,
+        direccion: direccion || '',
       });
 
       setEditandoId(null);
@@ -107,6 +127,10 @@ export default function Pacientes() {
       setRaza("");
       setColor("");
       setEdad("");
+      setDueno("");
+      setLatitud("");
+      setLongitud("");
+      setDireccion("");
 
       Alert.alert("??xito", "Paciente actualizado correctamente.");
     } catch (error) {
@@ -182,9 +206,35 @@ export default function Pacientes() {
           />
           <TextInput
             style={styles.input}
-            placeholder="Edad (aÃ±os)"
+            placeholder="Edad (a?os)"
             value={edad}
             onChangeText={setEdad}
+            keyboardType="numeric"
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Due?o"
+            value={dueno}
+            onChangeText={setDueno}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Direcciˆun"
+            value={direccion}
+            onChangeText={setDireccion}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Latitud"
+            value={latitud}
+            onChangeText={setLatitud}
+            keyboardType="numeric"
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Longitud"
+            value={longitud}
+            onChangeText={setLongitud}
             keyboardType="numeric"
           />
           <Button mode="contained" onPress={guardarEdicion} style={styles.botonGuardar}>

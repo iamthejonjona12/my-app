@@ -58,7 +58,7 @@
       [
         "react-native-maps",
         {
-          "googleMapsApiKey": ""
+          "googleMapsApiKey": "bea5b306af5e4eaba5d5b13d8d90cf66"
         }
       ]
     ],
