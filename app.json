@@ -54,8 +54,7 @@
         }
       ],
       "expo-image",
-      "@react-native-community/datetimepicker",
-      "react-native-webview"
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,
