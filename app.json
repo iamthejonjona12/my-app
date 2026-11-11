@@ -23,7 +23,7 @@
     },
     "android": {
       "package": "com.iamthejonyjona12.myapp",
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": [
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
@@ -54,7 +54,8 @@
         }
       ],
       "expo-image",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      ["react-native-maps", { "googleMapsApiKey": "" }]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -11,7 +11,7 @@ import {
 import { Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import MapView, { Marker, Callout, UrlTile } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { ref, onValue, off } from 'firebase/database';
 import database from '../../firebaseConfig';
@@ -29,8 +29,6 @@ interface Paciente {
   direccion?: string;
 }
 
-const GEOAPIFY_API_KEY = "bea5b306af5e4eaba5d5b13d8d90cf66";
-
 export default function Mapa() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -38,7 +36,12 @@ export default function Mapa() {
   const [pacientes, setPacientes] = useState<Paciente[]>([]);
   const [cargando, setCargando] = useState(true);
   const [pacienteSeleccionado, setPacienteSeleccionado] = useState<Paciente | null>(null);
-  const [mapCenter, setMapCenter] = useState({ lat: -16.5, lon: -68.15, zoom: 13 });
+  const [mapRegion, setMapRegion] = useState({
+    latitude: -16.5,
+    longitude: -68.15,
+    latitudeDelta: 0.05,
+    longitudeDelta: 0.05,
+  });
 
   useEffect(() => {
     const pacientesRef = ref(database, 'pacientes');
@@ -78,8 +81,6 @@ export default function Mapa() {
     );
   }, [pacientes, filtro]);
 
-  const pacientesConUbicacion = pacientesFiltrados.filter((p) => p.latitud && p.longitud);
-
   const seleccionarPaciente = (paciente: Paciente) => {
     if (!paciente.latitud || !paciente.longitud) {
       Alert.alert(
@@ -89,35 +90,22 @@ export default function Mapa() {
       return;
     }
     setPacienteSeleccionado(paciente);
-    setMapCenter({
-      lat: paciente.latitud,
-      lon: paciente.longitud,
-      zoom: 15,
+    setMapRegion({
+      latitude: paciente.latitud,
+      longitude: paciente.longitud,
+      latitudeDelta: 0.01,
+      longitudeDelta: 0.01,
     });
   };
 
   const limpiarSeleccion = () => {
     setPacienteSeleccionado(null);
-    setMapCenter({ lat: -16.5, lon: -68.15, zoom: 13 });
-  };
-
-  const [mapaGeoapifyCaido, setMapaGeoapifyCaido] = useState(false);
-
-  const obtenerUriMapa = () => {
-    if (mapaGeoapifyCaido) {
-      if (pacienteSeleccionado?.latitud && pacienteSeleccionado?.longitud) {
-        return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${pacienteSeleccionado.latitud}/${pacienteSeleccionado.longitud}`;
-      }
-      return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${mapCenter.lat}/${mapCenter.lon}`;
-    }
-    if (pacienteSeleccionado?.latitud && pacienteSeleccionado?.longitud) {
-      return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${pacienteSeleccionado.latitud}/${pacienteSeleccionado.longitud}`;
-    }
-    return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${mapCenter.lat}/${mapCenter.lon}`;
-  };
-
-  const onWebViewError = () => {
-    setMapaGeoapifyCaido(true);
+    setMapRegion({
+      latitude: -16.5,
+      longitude: -68.15,
+      latitudeDelta: 0.05,
+      longitudeDelta: 0.05,
+    });
   };
 
   if (cargando) {
@@ -156,34 +144,38 @@ export default function Mapa() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.mapViewContainer}>
-        <WebView
-          originWhitelist={['*']}
-          source={{ uri: obtenerUriMapa() }}
-          style={styles.map}
-          javaScriptEnabled={true}
-          domStorageEnabled={true}
-          onError={onWebViewError}
+      <MapView
+        style={styles.map}
+        initialRegion={mapRegion}
+        showsUserLocation={true}
+        showsCompass={true}
+        onRegionChange={(region) => setMapRegion(region)}
+      >
+        <UrlTile
+          urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          maximumZ={19}
         />
-      </View>
-
-      {pacienteSeleccionado && (
-        <View style={styles.infoCard}>
-          <TouchableOpacity onPress={limpiarSeleccion} style={styles.btnCloseInfo}>
-            <Ionicons name="close-outline" size={20} color="#570707" />
-          </TouchableOpacity>
-          <Text style={styles.pacienteNombre}>{pacienteSeleccionado.nombre}</Text>
-          <Text style={styles.pacienteSubtitle}>
-            {pacienteSeleccionado.dueno ? `Dueño: ${pacienteSeleccionado.dueno}` : 'Sin dueño'}
-          </Text>
-          <Text style={styles.pacienteSubtitle}>
-            {pacienteSeleccionado.especie} {pacienteSeleccionado.raza ? `- ${pacienteSeleccionado.raza}` : ''}
-          </Text>
-          {pacienteSeleccionado.direccion && (
-            <Text style={styles.pacienteSubtitle}>{pacienteSeleccionado.direccion}</Text>
-          )}
-        </View>
-      )}
+        {pacientesFiltrados.map((p) => (
+          !p.latitud || !p.longitud ? null : (
+            <Marker
+              key={p.id}
+              coordinate={{ latitude: p.latitud, longitude: p.longitud }}
+              title={p.nombre}
+              onPress={() => seleccionarPaciente(p)}
+            >
+              <Callout style={styles.callout}>
+                <Text style={styles.calloutTitle}>{p.nombre}</Text>
+                <Text style={styles.calloutText}>
+                  {p.dueno ? `Dueño: ${p.dueno}` : 'Sin dueño'}
+                </Text>
+                <Text style={styles.calloutText}>
+                  {p.especie} {p.raza ? `- ${p.raza}` : ''}
+                </Text>
+              </Callout>
+            </Marker>
+          )
+        ))}
+      </MapView>
 
       <View style={styles.listContainer}>
         <Text style={styles.listTitle}>
@@ -289,14 +281,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mapViewContainer: {
-    flex: 3,
-    backgroundColor: '#e0e0e0',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
   map: {
-    flex: 1,
+    flex: 3,
   },
   infoCard: {
     backgroundColor: '#fff',
@@ -377,5 +363,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#9ca3af',
     marginTop: 4,
+  },
+  callout: {
+    width: 200,
+  },
+  calloutTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1f2937',
+  },
+  calloutText: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginTop: 2,
   },
 });
