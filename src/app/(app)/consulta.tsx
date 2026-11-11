@@ -3,7 +3,6 @@ import React, {useState, useEffect, useMemo} from 'react';
 import { Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 import { ref, push, set, onValue, off } from 'firebase/database';
 import { scheduleLocalNotification } from '@/hooks/useNotifications';
 import database from '../../firebaseConfig';
@@ -17,7 +16,6 @@ interface ConsultaData {
   edad: string;
   nombreDueno: string;
   telefono: string;
-  direccion: string;
   fecha: string;
   peso: string;
   motivoConsulta: string;
@@ -41,32 +39,6 @@ interface ReservaAuto {
   dueño: string;
 }
 
-interface GeoapifyResult {
-  properties: {
-    formatted?: string;
-    name?: string;
-    latlon?: string;
-    city?: string;
-    country?: string;
-  };
-}
-
-interface NominatimResult {
-  lat: string;
-  lon: string;
-  display_name: string;
-  type?: string;
-  class?: string;
-}
-
-type DireccionResultado = {
-  lat: number;
-  lon: number;
-  direccion: string;
-};
-
-const GEOAPIFY_API_KEY = "bea5b306af5e4eaba5d5b13d8d90cf66";
-
 export default function Consulta() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -78,7 +50,6 @@ export default function Consulta() {
     edad: "",
     nombreDueno: "",
     telefono: "",
-    direccion: "",
     fecha: "",
     peso: "",
     motivoConsulta: "",
@@ -92,12 +63,6 @@ export default function Consulta() {
   const [mostrarCalendario, setMostrarCalendario] = useState(false);
   const [mesCalendario, setMesCalendario] = useState(new Date().getMonth());
   const [anoCalendario, setAnoCalendario] = useState(new Date().getFullYear());
-  const [modalMapa, setModalMapa] = useState(false);
-  const [mapCenter, setMapCenter] = useState({ lat: -16.5, lon: -68.15, zoom: 13 });
-  const [terminoBusqueda, setTerminoBusqueda] = useState('');
-  const [resultadosBusqueda, setResultadosBusqueda] = useState<GeoapifyResult[]>([]);
-  const [buscandoDireccion, setBuscandoDireccion] = useState(false);
-  const [marcadorDireccion, setMarcadorDireccion] = useState<{ lat: number; lon: number; direccion: string } | null>(null);
 
   useEffect(() => {
     const pacientesRef = ref(database, 'pacientes');
@@ -186,89 +151,6 @@ export default function Consulta() {
       nombreDueno: paciente.dueno || formData.nombreDueno,
     });
     setModalAutocompletar(false);
-  };
-
-  const abrirMapa = () => {
-    setTerminoBusqueda('');
-    setResultadosBusqueda([]);
-    setMarcadorDireccion(null);
-    setMapCenter({ lat: -16.5, lon: -68.15, zoom: 13 });
-    setModalMapa(true);
-  };
-
-  const buscarDireccionGeoapify = async () => {
-    if (!terminoBusqueda.trim()) {
-      Alert.alert('Error', 'Ingresa una dirección o lugar para buscar');
-      return;
-    }
-    setBuscandoDireccion(true);
-    try {
-      let resultados: DireccionResultado[] = [];
-
-      try {
-        const respuesta = await fetch(
-          `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(terminoBusqueda.trim())}&lang=es&limit=5&apiKey=${GEOAPIFY_API_KEY}`
-        );
-        if (respuesta.ok) {
-          const datos = await respuesta.json();
-          resultados = (datos.features || []).map((f: GeoapifyResult) => {
-            const latlon = f.properties?.latlon || '0,0';
-            const [latStr, lonStr] = latlon.split(',');
-            return {
-              lat: parseFloat(latStr),
-              lon: parseFloat(lonStr),
-              direccion: f.properties?.formatted || f.properties?.name || 'Dirección',
-            };
-          });
-        } else {
-          throw new Error(`Geoapify HTTP ${respuesta.status}`);
-        }
-      } catch (geoapifyError) {
-        console.warn('Geoapify falló, probando Nominatim:', geoapifyError);
-        const nomRespuesta = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(terminoBusqueda.trim())}&limit=5&accept-language=es`
-        );
-        if (nomRespuesta.ok) {
-          const datos = await nomRespuesta.json();
-          resultados = (datos as NominatimResult[]).map((n) => ({
-            lat: parseFloat(n.lat),
-            lon: parseFloat(n.lon),
-            direccion: n.display_name,
-          }));
-        } else {
-          throw new Error(`Nominatim HTTP ${nomRespuesta.status}`);
-        }
-      }
-
-      setResultadosBusqueda(resultados as unknown as GeoapifyResult[]);
-    } catch (error) {
-      console.error('Error buscando dirección:', error);
-      Alert.alert('Error', 'No se pudo buscar la dirección. Intenta escribirla manualmente.');
-    } finally {
-      setBuscandoDireccion(false);
-    }
-  };
-
-  const seleccionarResultadoDireccion = (resultado: GeoapifyResult) => {
-    const latlon = (resultado as any).latlon || (resultado as any).lat + ',' + (resultado as any).lon;
-    const [latStr, lonStr] = latlon.split(',');
-    const lat = parseFloat(latStr);
-    const lon = parseFloat(lonStr);
-    const direccion = (resultado as any).formatted || (resultado as any).display_name || (resultado as any).name || 'Dirección';
-
-    setFormData({ ...formData, direccion });
-    setMarcadorDireccion({ lat, lon, direccion });
-    setMapCenter({ lat, lon, zoom: 15 });
-    setModalMapa(false);
-    setTerminoBusqueda('');
-    setResultadosBusqueda([]);
-  };
-
-  const obtenerUbicacionActual = () => {
-    Alert.alert(
-      "Ubicación actual",
-      "Para marcar tu ubicación actual, escribe la dirección en el buscador del mapa o toca en el mapa y luego cierra para guardar la dirección."
-    );
   };
 
   const toggleCalendario = () => {
@@ -361,18 +243,12 @@ export default function Consulta() {
         edad: "",
         nombreDueno: "",
         telefono: "",
-        direccion: "",
         fecha: "",
         peso: "",
         motivoConsulta: "",
         diagnostico: "",
         tratamiento: "",
       });
-
-      setTerminoBusqueda('');
-      setResultadosBusqueda([]);
-      setMarcadorDireccion(null);
-      setMapCenter({ lat: -16.5, lon: -68.15, zoom: 13 });
     } catch (error) {
       console.error('Error al guardar consulta:', error);
       Alert.alert("Error", "No se pudo guardar la consulta. Verifica tu conexión a Firebase.");
@@ -396,8 +272,6 @@ export default function Consulta() {
       {item.dueno ? <Text style={styles.pacienteItemInfo}>Dueño: {item.dueno}</Text> : null}
     </TouchableOpacity>
   );
-
-  const mapUri = `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${mapCenter.lat}/${mapCenter.lon}`;
 
   if (cargando) {
     return (
@@ -476,19 +350,6 @@ export default function Consulta() {
           onChangeText={(v) => updateField("telefono", v)}
           keyboardType="phone-pad"
         />
-        <TextInput
-          style={styles.input8}
-          placeholder="Dirección (calle, ciudad, país)"
-          placeholderTextColor="#6b7280"
-          value={formData.direccion}
-          onChangeText={(v) => updateField("direccion", v)}
-        />
-        <TouchableOpacity style={styles.botonMapa} onPress={abrirMapa}>
-          <Text style={styles.botonMapaText}>🗺️ Abrir mapa</Text>
-        </TouchableOpacity>
-        {formData.direccion.trim() && (
-          <Text style={styles.direccionGuardada}>Dirección registrada: {formData.direccion}</Text>
-        )}
         <TouchableOpacity style={styles.botonFecha} onPress={toggleCalendario}>
           <Text style={styles.botonFechaText}>📅 {formData.fecha ? formData.fecha : 'Seleccionar fecha'}</Text>
         </TouchableOpacity>
@@ -539,67 +400,6 @@ export default function Consulta() {
           Guardar Consulta
         </Button>
       </ScrollView>
-
-      <Modal
-        visible={modalMapa}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setModalMapa(false)}
-      >
-        <View style={styles.mapaOverlay}>
-          <TouchableOpacity style={styles.mapaCerrar} onPress={() => setModalMapa(false)}>
-            <Text style={styles.mapaCerrarText}>Cerrar</Text>
-          </TouchableOpacity>
-          <TextInput
-            style={styles.mapaBuscarInput}
-            placeholder="Buscar dirección o lugar..."
-            placeholderTextColor="#6b7280"
-            value={terminoBusqueda}
-            onChangeText={setTerminoBusqueda}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <TouchableOpacity style={styles.botonBuscarMapa} onPress={buscarDireccionGeoapify}>
-            <Text style={styles.botonBuscarMapaText}>
-              {buscandoDireccion ? 'Buscando...' : 'Buscar'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.botonUbicacion} onPress={obtenerUbicacionActual}>
-            <Text style={styles.botonUbicacionText}>📍 ¿En dónde estoy?</Text>
-          </TouchableOpacity>
-          <WebView
-            originWhitelist={['*']}
-            source={{ uri: mapUri }}
-            style={styles.mapaView}
-            javaScriptEnabled={true}
-            domStorageEnabled={true}
-          />
-          {resultadosBusqueda.length > 0 && (
-            <View style={styles.resultadosContainer}>
-              <Text style={styles.resultadosTitle}>Resultados de búsqueda:</Text>
-              {resultadosBusqueda.map((resultado, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={styles.resultadoItem}
-                  onPress={() => seleccionarResultadoDireccion(resultado as GeoapifyResult)}
-                >
-                  <Text style={styles.resultadoTexto}>
-                    {(resultado as any).direccion || (resultado as any).formatted || (resultado as any).name || 'Lugar'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-          {marcadorDireccion && (
-            <TouchableOpacity style={styles.botonSeleccionarMapa} onPress={() => {
-              setFormData({ ...formData, direccion: marcadorDireccion.direccion });
-              setModalMapa(false);
-            }}>
-              <Text style={styles.botonSeleccionarMapaText}>Seleccionar dirección</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </Modal>
       <Modal
         visible={mostrarCalendario}
         animationType="slide"
@@ -794,26 +594,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     color: '#111827',
   },
-  input8: {
-    width: '100%',
-    borderWidth: 1.5,
-    borderColor: '#0dd9ef',
-    borderRadius: 8,
-    padding: 10,
-    marginTop: 10,
-    backgroundColor: '#fff',
-    color: '#111827',
-  },
-  input9: {
-    width: '100%',
-    borderWidth: 1,
-    borderColor: '#f5a623',
-    borderRadius: 8,
-    padding: 10,
-    marginTop: 10,
-    backgroundColor: '#fff',
-    color: '#111827',
-  },
   input10: {
     width: '100%',
     borderWidth: 2,
@@ -859,12 +639,6 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     backgroundColor: '#fff',
     color: '#111827',
-  },
-  direccionGuardada: {
-    marginTop: 8,
-    fontSize: 14,
-    color: '#5e5d62',
-    fontWeight: '600',
   },
   botonPaciente: {
     width: '100%',
@@ -1020,121 +794,5 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
     fontSize: 14,
-  },
-  botonMapa: {
-    backgroundColor: '#0dd9ef',
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    flex: 1,
-    alignItems: 'center',
-  },
-  botonMapaText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  mapaOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 10,
-  },
-  mapaCerrar: {
-    position: 'absolute',
-    top: 30,
-    right: 20,
-    backgroundColor: '#570707',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    zIndex: 100,
-  },
-  mapaCerrarText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  mapaBuscarInput: {
-    width: '100%',
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    padding: 10,
-    marginHorizontal: 12,
-    marginTop: 12,
-    marginBottom: 8,
-    backgroundColor: '#fff',
-    color: '#111827',
-    fontSize: 14,
-  },
-  botonBuscarMapa: {
-    backgroundColor: '#0dd9ef',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    alignSelf: 'flex-start',
-    marginHorizontal: 12,
-    marginBottom: 8,
-  },
-  botonBuscarMapaText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  botonUbicacion: {
-    backgroundColor: '#570707',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    alignSelf: 'flex-start',
-    marginHorizontal: 12,
-    marginBottom: 12,
-  },
-  botonUbicacionText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  mapaView: {
-    width: '100%',
-    height: '70%',
-    maxHeight: 550,
-    backgroundColor: '#e0e0e0',
-  },
-  botonSeleccionarMapa: {
-    backgroundColor: '#0dd9ef',
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignSelf: 'center',
-    width: '80%',
-    marginBottom: 12,
-  },
-  botonSeleccionarMapaText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  resultadosContainer: {
-    marginTop: 12,
-    maxHeight: 200,
-  },
-  resultadosTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#5e5d62',
-    marginBottom: 8,
-  },
-  resultadoItem: {
-    backgroundColor: '#f9fafb',
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 6,
-  },
-  resultadoTexto: {
-    fontSize: 13,
-    color: '#111827',
-    lineHeight: 18,
   },
 });
