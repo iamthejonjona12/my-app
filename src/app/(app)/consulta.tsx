@@ -3,7 +3,7 @@ import React, {useState, useEffect, useMemo} from 'react';
 import { Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as WebBrowser from 'expo-web-browser';
+import { WebView } from 'react-native-webview';
 import { ref, push, set, onValue, off } from 'firebase/database';
 import { scheduleLocalNotification } from '@/hooks/useNotifications';
 import database from '../../firebaseConfig';
@@ -66,6 +66,7 @@ export default function Consulta() {
   const [mostrarCalendario, setMostrarCalendario] = useState(false);
   const [mesCalendario, setMesCalendario] = useState(new Date().getMonth());
   const [anoCalendario, setAnoCalendario] = useState(new Date().getFullYear());
+  const [modalMapa, setModalMapa] = useState(false);
 
   useEffect(() => {
     const pacientesRef = ref(database, 'pacientes');
@@ -156,16 +157,8 @@ export default function Consulta() {
     setModalAutocompletar(false);
   };
 
-  const abrirOpenStreetMap = async () => {
-    try {
-      const query = formData.direccion.trim()
-        ? `?query=${encodeURIComponent(formData.direccion.trim())}`
-        : '';
-      await WebBrowser.openBrowserAsync(`https://www.openstreetmap.org${query}`);
-    } catch (error) {
-      console.error('Error abriendo OpenStreetMap:', error);
-      Alert.alert('Error', 'No se pudo abrir OpenStreetMap');
-    }
+  const abrirOpenStreetMap = () => {
+    setModalMapa(true);
   };
 
   const toggleCalendario = () => {
@@ -502,6 +495,27 @@ export default function Consulta() {
               style={styles.modalList}
             />
           )}
+        </View>
+      </Modal>
+      <Modal
+        visible={modalMapa}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setModalMapa(false)}
+      >
+        <View style={styles.mapaOverlay}>
+          <TouchableOpacity style={styles.mapaCerrar} onPress={() => setModalMapa(false)}>
+            <Text style={styles.mapaCerrarText}>Cerrar</Text>
+          </TouchableOpacity>
+          <WebView
+            originWhitelist={['*']}
+            source={{
+              uri: `https://www.openstreetmap.org${formData.direccion.trim() ? '?query=' + encodeURIComponent(formData.direccion.trim()) : ''}`,
+            }}
+            style={styles.mapaView}
+            javaScriptEnabled={true}
+            domStorageEnabled={true}
+          />
         </View>
       </Modal>
     </View>
@@ -863,5 +877,31 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
     fontSize: 13,
+  },
+  mapaOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 10,
+  },
+  mapaCerrar: {
+    position: 'absolute',
+    top: 30,
+    right: 20,
+    backgroundColor: '#570707',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    zIndex: 100,
+  },
+  mapaCerrarText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  mapaView: {
+    width: '100%',
+    height: '85%',
   },
 });
