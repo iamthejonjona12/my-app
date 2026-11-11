@@ -397,7 +397,7 @@ export default function Consulta() {
     </TouchableOpacity>
   );
 
-  const mapUri = `https://maps.geoapify.com/embed.html?apiKey=${GEOAPIFY_API_KEY}&style=osm-bright&center=${mapCenter.lon},${mapCenter.lat}&zoom=${mapCenter.zoom}&marker=${mapCenter.lon},${mapCenter.lat};${marcadorDireccion?.direccion || 'Ubicación'}`;
+  const mapUri = `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${mapCenter.lat}/${mapCenter.lon}`;
 
   if (cargando) {
     return (

@@ -111,10 +111,9 @@ export default function Mapa() {
       return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${mapCenter.lat}/${mapCenter.lon}`;
     }
     if (pacienteSeleccionado?.latitud && pacienteSeleccionado?.longitud) {
-      const nombre = encodeURIComponent(pacienteSeleccionado.nombre || 'Paciente');
-      return `https://maps.geoapify.com/embed.html?apiKey=${GEOAPIFY_API_KEY}&style=osm-bright&center=${pacienteSeleccionado.longitud},${pacienteSeleccionado.latitud}&zoom=${mapCenter.zoom}&marker=${pacienteSeleccionado.longitud},${pacienteSeleccionado.latitud};${nombre}`;
+      return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${pacienteSeleccionado.latitud}/${pacienteSeleccionado.longitud}`;
     }
-    return `https://maps.geoapify.com/embed.html?apiKey=${GEOAPIFY_API_KEY}&style=osm-bright&center=${mapCenter.lon},${mapCenter.lat}&zoom=${mapCenter.zoom}&marker=${mapCenter.lon},${mapCenter.lat};Ubicación`;
+    return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${mapCenter.lat}/${mapCenter.lon}`;
   };
 
   const onWebViewError = () => {
