@@ -880,7 +880,7 @@ const styles = StyleSheet.create({
   },
   mapaOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.1)',
+    backgroundColor: 'rgba(0,0,0,0.7)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 10,
@@ -901,7 +901,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   mapaView: {
-    width: '100%',
-    height: '85%',
+    width: '95%',
+    height: '75%',
+    maxHeight: 600,
+    backgroundColor: '#e0e0e0',
   },
 });
