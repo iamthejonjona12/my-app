@@ -101,12 +101,24 @@ export default function Mapa() {
     setMapCenter({ lat: -16.5, lon: -68.15, zoom: 13 });
   };
 
+  const [mapaGeoapifyCaido, setMapaGeoapifyCaido] = useState(false);
+
   const obtenerUriMapa = () => {
+    if (mapaGeoapifyCaido) {
+      if (pacienteSeleccionado?.latitud && pacienteSeleccionado?.longitud) {
+        return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${pacienteSeleccionado.latitud}/${pacienteSeleccionado.longitud}`;
+      }
+      return `https://www.openstreetmap.org/#map=${mapCenter.zoom}/${mapCenter.lat}/${mapCenter.lon}`;
+    }
     if (pacienteSeleccionado?.latitud && pacienteSeleccionado?.longitud) {
       const nombre = encodeURIComponent(pacienteSeleccionado.nombre || 'Paciente');
       return `https://maps.geoapify.com/embed.html?apiKey=${GEOAPIFY_API_KEY}&style=osm-bright&center=${pacienteSeleccionado.longitud},${pacienteSeleccionado.latitud}&zoom=${mapCenter.zoom}&marker=${pacienteSeleccionado.longitud},${pacienteSeleccionado.latitud};${nombre}`;
     }
     return `https://maps.geoapify.com/embed.html?apiKey=${GEOAPIFY_API_KEY}&style=osm-bright&center=${mapCenter.lon},${mapCenter.lat}&zoom=${mapCenter.zoom}&marker=${mapCenter.lon},${mapCenter.lat};Ubicación`;
+  };
+
+  const onWebViewError = () => {
+    setMapaGeoapifyCaido(true);
   };
 
   if (cargando) {
@@ -152,6 +164,7 @@ export default function Mapa() {
           style={styles.map}
           javaScriptEnabled={true}
           domStorageEnabled={true}
+          onError={onWebViewError}
         />
       </View>
 

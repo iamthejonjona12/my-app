@@ -51,6 +51,20 @@ interface GeoapifyResult {
   };
 }
 
+interface NominatimResult {
+  lat: string;
+  lon: string;
+  display_name: string;
+  type?: string;
+  class?: string;
+}
+
+type DireccionResultado = {
+  lat: number;
+  lon: number;
+  direccion: string;
+};
+
 const GEOAPIFY_API_KEY = "bea5b306af5e4eaba5d5b13d8d90cf66";
 
 export default function Consulta() {
@@ -189,25 +203,58 @@ export default function Consulta() {
     }
     setBuscandoDireccion(true);
     try {
-      const respuesta = await fetch(
-        `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(terminoBusqueda.trim())}&lang=es&limit=5&apiKey=${GEOAPIFY_API_KEY}`
-      );
-      const datos = await respuesta.json();
-      setResultadosBusqueda(datos.features || []);
+      let resultados: DireccionResultado[] = [];
+
+      try {
+        const respuesta = await fetch(
+          `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(terminoBusqueda.trim())}&lang=es&limit=5&apiKey=${GEOAPIFY_API_KEY}`
+        );
+        if (respuesta.ok) {
+          const datos = await respuesta.json();
+          resultados = (datos.features || []).map((f: GeoapifyResult) => {
+            const latlon = f.properties?.latlon || '0,0';
+            const [latStr, lonStr] = latlon.split(',');
+            return {
+              lat: parseFloat(latStr),
+              lon: parseFloat(lonStr),
+              direccion: f.properties?.formatted || f.properties?.name || 'Dirección',
+            };
+          });
+        } else {
+          throw new Error(`Geoapify HTTP ${respuesta.status}`);
+        }
+      } catch (geoapifyError) {
+        console.warn('Geoapify falló, probando Nominatim:', geoapifyError);
+        const nomRespuesta = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(terminoBusqueda.trim())}&limit=5&accept-language=es`
+        );
+        if (nomRespuesta.ok) {
+          const datos = await nomRespuesta.json();
+          resultados = (datos as NominatimResult[]).map((n) => ({
+            lat: parseFloat(n.lat),
+            lon: parseFloat(n.lon),
+            direccion: n.display_name,
+          }));
+        } else {
+          throw new Error(`Nominatim HTTP ${nomRespuesta.status}`);
+        }
+      }
+
+      setResultadosBusqueda(resultados as unknown as GeoapifyResult[]);
     } catch (error) {
       console.error('Error buscando dirección:', error);
-      Alert.alert('Error', 'No se pudo buscar la dirección');
+      Alert.alert('Error', 'No se pudo buscar la dirección. Intenta escribirla manualmente.');
     } finally {
       setBuscandoDireccion(false);
     }
   };
 
   const seleccionarResultadoDireccion = (resultado: GeoapifyResult) => {
-    const latlon = resultado.properties?.latlon || '0,0';
+    const latlon = (resultado as any).latlon || (resultado as any).lat + ',' + (resultado as any).lon;
     const [latStr, lonStr] = latlon.split(',');
     const lat = parseFloat(latStr);
     const lon = parseFloat(lonStr);
-    const direccion = resultado.properties?.formatted || resultado.properties?.name || 'Dirección';
+    const direccion = (resultado as any).formatted || (resultado as any).display_name || (resultado as any).name || 'Dirección';
 
     setFormData({ ...formData, direccion });
     setMarcadorDireccion({ lat, lon, direccion });
@@ -534,10 +581,10 @@ export default function Consulta() {
                 <TouchableOpacity
                   key={index}
                   style={styles.resultadoItem}
-                  onPress={() => seleccionarResultadoDireccion(resultado)}
+                  onPress={() => seleccionarResultadoDireccion(resultado as GeoapifyResult)}
                 >
                   <Text style={styles.resultadoTexto}>
-                    {resultado.properties?.formatted || resultado.properties?.name || 'Lugar'}
+                    {(resultado as any).direccion || (resultado as any).formatted || (resultado as any).name || 'Lugar'}
                   </Text>
                 </TouchableOpacity>
               ))}
