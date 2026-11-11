@@ -149,7 +149,7 @@ export default function Mapa() {
         onRegionChange={(region) => setMapRegion(region)}
       >
         <UrlTile
-          urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          urlTemplate="https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=bea5b306af5e4eaba5d5b13d8d90cf66"
           maximumZ={19}
         />
         {pacientesFiltrados.map((p) => (

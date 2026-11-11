@@ -23,7 +23,7 @@
     },
     "android": {
       "package": "com.iamthejonyjona12.myapp",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
