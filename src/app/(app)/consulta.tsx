@@ -156,15 +156,18 @@ export default function Consulta() {
     setModalAutocompletar(false);
   };
 
-  const abrirOpenStreetMap = async () => {
+  const GEOAPIFY_API_KEY = "bf8febe619714aa08dab9de8b24a2407";
+
+  const abrirMapaGeoapify = async () => {
     try {
       const query = formData.direccion.trim()
-        ? `?query=${encodeURIComponent(formData.direccion.trim())}`
+        ? `&q=${encodeURIComponent(formData.direccion.trim())}`
         : '';
-      await WebBrowser.openBrowserAsync(`https://www.openstreetmap.org${query}`);
+      const url = `https://maps.geoapify.com/embed.html?apiKey=${GEOAPIFY_API_KEY}${query}&lang=es`;
+      await WebBrowser.openBrowserAsync(url);
     } catch (error) {
-      console.error('Error abriendo OpenStreetMap:', error);
-      Alert.alert('Error', 'No se pudo abrir OpenStreetMap');
+      console.error('Error abriendo Geoapify:', error);
+      Alert.alert('Error', 'No se pudo abrir el mapa');
     }
   };
 
@@ -373,8 +376,8 @@ export default function Consulta() {
           value={formData.direccion}
           onChangeText={(v) => updateField("direccion", v)}
         />
-        <TouchableOpacity style={styles.botonMapa} onPress={abrirOpenStreetMap}>
-          <Text style={styles.botonMapaText}>🗺️ Abrir OpenStreetMap</Text>
+        <TouchableOpacity style={styles.botonMapa} onPress={abrirMapaGeoapify}>
+          <Text style={styles.botonMapaText}>🗺️ Abrir mapa</Text>
         </TouchableOpacity>
         {formData.direccion.trim() && (
           <Text style={styles.direccionGuardada}>Dirección registrada: {formData.direccion}</Text>
