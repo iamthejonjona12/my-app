@@ -55,12 +55,7 @@
       ],
       "expo-image",
       "@react-native-community/datetimepicker",
-      [
-        "react-native-maps",
-        {
-          "googleMapsApiKey": "bea5b306af5e4eaba5d5b13d8d90cf66"
-        }
-      ]
+      "react-native-webview"
     ],
     "experiments": {
       "typedRoutes": true,

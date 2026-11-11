@@ -11,9 +11,9 @@ import {
 import { Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MapView, { Marker, UrlTile, Callout } from 'react-native-maps';
+import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
-import { ref, onValue, off, push, set } from 'firebase/database';
+import { ref, onValue, off } from 'firebase/database';
 import database from '../../firebaseConfig';
 
 interface Paciente {
@@ -29,6 +29,8 @@ interface Paciente {
   direccion?: string;
 }
 
+const GEOAPIFY_API_KEY = "bea5b306af5e4eaba5d5b13d8d90cf66";
+
 export default function Mapa() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -36,12 +38,7 @@ export default function Mapa() {
   const [pacientes, setPacientes] = useState<Paciente[]>([]);
   const [cargando, setCargando] = useState(true);
   const [pacienteSeleccionado, setPacienteSeleccionado] = useState<Paciente | null>(null);
-  const [mapRegion, setMapRegion] = useState({
-    latitude: -16.5,
-    longitude: -68.15,
-    latitudeDelta: 0.05,
-    longitudeDelta: 0.05,
-  });
+  const [mapCenter, setMapCenter] = useState({ lat: -16.5, lon: -68.15, zoom: 13 });
 
   useEffect(() => {
     const pacientesRef = ref(database, 'pacientes');
@@ -81,6 +78,8 @@ export default function Mapa() {
     );
   }, [pacientes, filtro]);
 
+  const pacientesConUbicacion = pacientesFiltrados.filter((p) => p.latitud && p.longitud);
+
   const seleccionarPaciente = (paciente: Paciente) => {
     if (!paciente.latitud || !paciente.longitud) {
       Alert.alert(
@@ -90,16 +89,24 @@ export default function Mapa() {
       return;
     }
     setPacienteSeleccionado(paciente);
-    setMapRegion({
-      latitude: paciente.latitud,
-      longitude: paciente.longitud,
-      latitudeDelta: 0.01,
-      longitudeDelta: 0.01,
+    setMapCenter({
+      lat: paciente.latitud,
+      lon: paciente.longitud,
+      zoom: 15,
     });
   };
 
   const limpiarSeleccion = () => {
     setPacienteSeleccionado(null);
+    setMapCenter({ lat: -16.5, lon: -68.15, zoom: 13 });
+  };
+
+  const obtenerUriMapa = () => {
+    if (pacienteSeleccionado?.latitud && pacienteSeleccionado?.longitud) {
+      const nombre = encodeURIComponent(pacienteSeleccionado.nombre || 'Paciente');
+      return `https://maps.geoapify.com/embed.html?apiKey=${GEOAPIFY_API_KEY}&style=osm-bright&center=${pacienteSeleccionado.longitud},${pacienteSeleccionado.latitud}&zoom=${mapCenter.zoom}&marker=${pacienteSeleccionado.longitud},${pacienteSeleccionado.latitud};${nombre}`;
+    }
+    return `https://maps.geoapify.com/embed.html?apiKey=${GEOAPIFY_API_KEY}&style=osm-bright&center=${mapCenter.lon},${mapCenter.lat}&zoom=${mapCenter.zoom}&marker=${mapCenter.lon},${mapCenter.lat};Ubicación`;
   };
 
   if (cargando) {
@@ -133,46 +140,38 @@ export default function Mapa() {
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <TouchableOpacity
-          style={styles.btnSearch}
-          onPress={() => {}}
-        >
+        <TouchableOpacity style={styles.btnSearch} onPress={() => {}}>
           <Ionicons name="search-outline" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
 
-      <MapView
-        style={styles.map}
-        initialRegion={mapRegion}
-        showsUserLocation={true}
-        showsCompass={true}
-        onRegionChange={(region) => setMapRegion(region)}
-      >
-        <UrlTile
-          urlTemplate="https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=bea5b306af5e4eaba5d5b13d8d90cf66"
-          maximumZ={19}
+      <View style={styles.mapViewContainer}>
+        <WebView
+          originWhitelist={['*']}
+          source={{ uri: obtenerUriMapa() }}
+          style={styles.map}
+          javaScriptEnabled={true}
+          domStorageEnabled={true}
         />
-        {pacientesFiltrados.map((p) => (
-          !p.latitud || !p.longitud ? null : (
-            <Marker
-              key={p.id}
-              coordinate={{ latitude: p.latitud, longitude: p.longitud }}
-              title={p.nombre}
-              onPress={() => seleccionarPaciente(p)}
-            >
-              <Callout style={styles.callout}>
-                <Text style={styles.calloutTitle}>{p.nombre}</Text>
-                <Text style={styles.calloutText}>
-                  {p.dueno ? `Dueño: ${p.dueno}` : 'Sin dueño'}
-                </Text>
-                <Text style={styles.calloutText}>
-                  {p.especie} {p.raza ? `- ${p.raza}` : ''}
-                </Text>
-              </Callout>
-            </Marker>
-          )
-        ))}
-      </MapView>
+      </View>
+
+      {pacienteSeleccionado && (
+        <View style={styles.infoCard}>
+          <TouchableOpacity onPress={limpiarSeleccion} style={styles.btnCloseInfo}>
+            <Ionicons name="close-outline" size={20} color="#570707" />
+          </TouchableOpacity>
+          <Text style={styles.pacienteNombre}>{pacienteSeleccionado.nombre}</Text>
+          <Text style={styles.pacienteSubtitle}>
+            {pacienteSeleccionado.dueno ? `Dueño: ${pacienteSeleccionado.dueno}` : 'Sin dueño'}
+          </Text>
+          <Text style={styles.pacienteSubtitle}>
+            {pacienteSeleccionado.especie} {pacienteSeleccionado.raza ? `- ${pacienteSeleccionado.raza}` : ''}
+          </Text>
+          {pacienteSeleccionado.direccion && (
+            <Text style={styles.pacienteSubtitle}>{pacienteSeleccionado.direccion}</Text>
+          )}
+        </View>
+      )}
 
       <View style={styles.listContainer}>
         <Text style={styles.listTitle}>
@@ -180,7 +179,7 @@ export default function Mapa() {
         </Text>
         <View style={styles.listScroll}>
           {pacientesFiltrados.length === 0 ? (
-            <Text style={styles.emptyText}>No hay pacientes con ubicación registrada</Text>
+            <Text style={styles.emptyText}>No hay pacientes registrados</Text>
           ) : (
             pacientesFiltrados.map((p) => (
               <TouchableOpacity
@@ -278,8 +277,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  map: {
+  mapViewContainer: {
     flex: 3,
+    backgroundColor: '#e0e0e0',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  map: {
+    flex: 1,
+  },
+  infoCard: {
+    backgroundColor: '#fff',
+    padding: 16,
+    margin: 12,
+    borderRadius: 12,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  btnCloseInfo: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    padding: 6,
+  },
+  pacienteNombre: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1f2937',
+    marginBottom: 6,
+  },
+  pacienteSubtitle: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginBottom: 2,
   },
   listContainer: {
     flex: 2,
@@ -332,18 +365,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#9ca3af',
     marginTop: 4,
-  },
-  callout: {
-    width: 200,
-  },
-  calloutTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#1f2937',
-  },
-  calloutText: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 2,
   },
 });
