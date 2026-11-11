@@ -3,7 +3,7 @@ import React, {useState, useEffect, useMemo} from 'react';
 import { Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as WebBrowser from 'expo-web-browser';
+import MapView, { Marker, UrlTile, Callout } from 'react-native-maps';
 import { ref, push, set, onValue, off } from 'firebase/database';
 import { scheduleLocalNotification } from '@/hooks/useNotifications';
 import database from '../../firebaseConfig';
@@ -66,6 +66,18 @@ export default function Consulta() {
   const [mostrarCalendario, setMostrarCalendario] = useState(false);
   const [mesCalendario, setMesCalendario] = useState(new Date().getMonth());
   const [anoCalendario, setAnoCalendario] = useState(new Date().getFullYear());
+  const [modalMapa, setModalMapa] = useState(false);
+  const [mapRegion, setMapRegion] = useState({
+    latitude: -16.5,
+    longitude: -68.15,
+    latitudeDelta: 0.05,
+    longitudeDelta: 0.05,
+  });
+  const [marcadorSeleccionado, setMarcadorSeleccionado] = useState<{ latitude: number; longitude: number; direccion: string } | null>(null);
+  const [ubicacionUsuario, setUbicacionUsuario] = useState<{ latitude: number; longitude: number; direccion: string } | null>(null);
+  const [terminoBusqueda, setTerminoBusqueda] = useState('');
+  const [resultadosBusqueda, setResultadosBusqueda] = useState<{ properties: { formatted?: string; name?: string; latlon?: string } }[]>([]);
+  const [buscandoDireccion, setBuscandoDireccion] = useState(false);
 
   useEffect(() => {
     const pacientesRef = ref(database, 'pacientes');
@@ -156,15 +168,83 @@ export default function Consulta() {
     setModalAutocompletar(false);
   };
 
-  const abrirOpenStreetMap = async () => {
+  const abrirMapa = () => {
+    setTerminoBusqueda('');
+    setResultadosBusqueda([]);
+    setMarcadorSeleccionado(null);
+    setUbicacionUsuario(null);
+    setMapRegion({
+      latitude: -16.5,
+      longitude: -68.15,
+      latitudeDelta: 0.05,
+      longitudeDelta: 0.05,
+    });
+    setModalMapa(true);
+  };
+
+  const centrarMapaEnCoordenadas = (lat: number, lon: number, direccion: string) => {
+    setMapRegion({
+      latitude: lat,
+      longitude: lon,
+      latitudeDelta: 0.01,
+      longitudeDelta: 0.01,
+    });
+    setMarcadorSeleccionado({ latitude: lat, longitude: lon, direccion });
+  };
+
+  const seleccionarResultadoDireccion = (resultado: { properties: { formatted?: string; name?: string; latlon?: string } }) => {
+    setFormData({ ...formData, direccion: resultado.properties?.formatted || resultado.properties?.name || 'Dirección' });
+    setModalMapa(false);
+    setTerminoBusqueda('');
+    setResultadosBusqueda([]);
+  };
+
+  const seleccionarDesdeMapa = () => {
+    const ubicacion = ubicacionUsuario || marcadorSeleccionado;
+    if (ubicacion) {
+      setFormData({ ...formData, direccion: ubicacion.direccion });
+      setModalMapa(false);
+    }
+  };
+
+  const obtenerDireccionDesdeCoordenadas = async (lat: number, lon: number) => {
     try {
-      const query = formData.direccion.trim()
-        ? `?query=${encodeURIComponent(formData.direccion.trim())}`
-        : '';
-      await WebBrowser.openBrowserAsync(`https://www.openstreetmap.org${query}`);
+      const respuesta = await fetch(
+        `https://api.geoapify.com/v1/geocode/reverse?lat=${lat}&lon=${lon}&lang=es&apiKey=bea5b306af5e4eaba5d5b13d8d90cf66`
+      );
+      const datos = await respuesta.json();
+      if (datos.features && datos.features.length > 0) {
+        const direccion = datos.features[0].properties.formatted || '';
+        setUbicacionUsuario({ latitude: lat, longitude: lon, direccion });
+        setMapRegion({ latitude: lat, longitude: lon, latitudeDelta: 0.01, longitudeDelta: 0.01 });
+      }
     } catch (error) {
-      console.error('Error abriendo OpenStreetMap:', error);
-      Alert.alert('Error', 'No se pudo abrir OpenStreetMap');
+      console.error('Error obteniendo dirección:', error);
+    }
+  };
+
+  const onMapPress = async (evento: { nativeEvent: { coordinate: { latitude: number; longitude: number } } }) => {
+    const { latitude, longitude } = evento.nativeEvent.coordinate;
+    await obtenerDireccionDesdeCoordenadas(latitude, longitude);
+  };
+
+  const buscarDireccionGeoapify = async () => {
+    if (!terminoBusqueda.trim()) {
+      Alert.alert('Error', 'Ingresa una dirección o lugar para buscar');
+      return;
+    }
+    setBuscandoDireccion(true);
+    try {
+      const respuesta = await fetch(
+        `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(terminoBusqueda.trim())}&lang=es&limit=5&apiKey=bea5b306af5e4eaba5d5b13d8d90cf66`
+      );
+      const datos = await respuesta.json();
+      setResultadosBusqueda(datos.features || []);
+    } catch (error) {
+      console.error('Error buscando dirección:', error);
+      Alert.alert('Error', 'No se pudo buscar la dirección');
+    } finally {
+      setBuscandoDireccion(false);
     }
   };
 
@@ -264,6 +344,17 @@ export default function Consulta() {
         motivoConsulta: "",
         diagnostico: "",
         tratamiento: "",
+      });
+
+      setTerminoBusqueda('');
+      setResultadosBusqueda([]);
+      setMarcadorSeleccionado(null);
+      setUbicacionUsuario(null);
+      setMapRegion({
+        latitude: -16.5,
+        longitude: -68.15,
+        latitudeDelta: 0.05,
+        longitudeDelta: 0.05,
       });
     } catch (error) {
       console.error('Error al guardar consulta:', error);
@@ -373,7 +464,7 @@ export default function Consulta() {
           value={formData.direccion}
           onChangeText={(v) => updateField("direccion", v)}
         />
-        <TouchableOpacity style={styles.botonMapa} onPress={abrirOpenStreetMap}>
+        <TouchableOpacity style={styles.botonMapa} onPress={abrirMapa}>
           <Text style={styles.botonMapaText}>🗺️ Abrir mapa</Text>
         </TouchableOpacity>
         {formData.direccion.trim() && (
@@ -430,6 +521,102 @@ export default function Consulta() {
         </Button>
       </ScrollView>
 
+      <Modal
+        visible={modalMapa}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setModalMapa(false)}
+      >
+        <View style={styles.mapaOverlay}>
+          <TextInput
+            style={styles.mapaBuscarInput}
+            placeholder="Buscar dirección o lugar..."
+            placeholderTextColor="#6b7280"
+            value={terminoBusqueda}
+            onChangeText={setTerminoBusqueda}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <TouchableOpacity style={styles.botonBuscarMapa} onPress={buscarDireccionGeoapify}>
+            <Text style={styles.botonBuscarMapaText}>
+              {buscandoDireccion ? 'Buscando...' : 'Buscar'}
+            </Text>
+          </TouchableOpacity>
+          <View style={styles.mapaContainer}>
+            <MapView
+              style={styles.mapaView}
+              initialRegion={mapRegion}
+              showsUserLocation={true}
+              showsCompass={true}
+              onRegionChange={(region) => setMapRegion(region)}
+              onPress={onMapPress}
+            >
+              <UrlTile
+                urlTemplate="https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=bea5b306af5e4eaba5d5b13d8d90cf66"
+                maximumZ={19}
+              />
+              {resultadosBusqueda.map((resultado, index) => {
+                const coords = resultado.properties?.latlon?.split(',') || ['0', '0'];
+                return (
+                  <Marker
+                    key={index}
+                    coordinate={{ latitude: parseFloat(coords[0]), longitude: parseFloat(coords[1]) }}
+                    title={resultado.properties?.formatted || resultado.properties?.name || 'Lugar'}
+                  onPress={() => seleccionarResultadoDireccion(resultado)}
+                  />
+                );
+              })}
+              {marcadorSeleccionado && (
+                <Marker
+                  coordinate={{
+                    latitude: marcadorSeleccionado.latitude,
+                    longitude: marcadorSeleccionado.longitude,
+                  }}
+                  title={marcadorSeleccionado.direccion}
+                />
+              )}
+              {ubicacionUsuario && (
+                <Marker
+                  coordinate={{
+                    latitude: ubicacionUsuario.latitude,
+                    longitude: ubicacionUsuario.longitude,
+                  }}
+                  title={ubicacionUsuario.direccion}
+                  pinColor="#ff0000"
+                />
+              )}
+            </MapView>
+          </View>
+          {resultadosBusqueda.length > 0 && (
+            <View style={styles.resultadosContainer}>
+              <Text style={styles.resultadosTitle}>Resultados de búsqueda:</Text>
+              {resultadosBusqueda.map((resultado, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.resultadoItem}
+                  onPress={() => seleccionarResultadoDireccion(resultado)}
+                >
+                  <Text style={styles.resultadoTexto}>{resultado.properties?.formatted || resultado.properties?.name || 'Lugar'}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+          <TouchableOpacity style={styles.mapaCerrar} onPress={() => {
+            const ubicacion = ubicacionUsuario || marcadorSeleccionado;
+            if (ubicacion) {
+              setFormData({ ...formData, direccion: ubicacion.direccion });
+            }
+            setModalMapa(false);
+          }}>
+            <Text style={styles.mapaCerrarText}>Cerrar</Text>
+          </TouchableOpacity>
+          {marcadorSeleccionado && (
+            <TouchableOpacity style={styles.botonSeleccionarMapa} onPress={seleccionarDesdeMapa}>
+              <Text style={styles.botonSeleccionarMapaText}>Seleccionar dirección</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </Modal>
       <Modal
         visible={mostrarCalendario}
         animationType="slide"
@@ -863,5 +1050,100 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
     fontSize: 13,
+  },
+  mapaOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 10,
+  },
+  mapaContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    width: '95%',
+    height: '75%',
+    maxHeight: 600,
+    elevation: 10,
+    overflow: 'hidden',
+  },
+  mapaView: {
+    flex: 1,
+  },
+  mapaBuscarInput: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 10,
+    marginHorizontal: 12,
+    marginTop: 12,
+    marginBottom: 8,
+    backgroundColor: '#fff',
+    color: '#111827',
+    fontSize: 14,
+  },
+  botonBuscarMapa: {
+    backgroundColor: '#0dd9ef',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    alignSelf: 'flex-start',
+    marginHorizontal: 12,
+    marginBottom: 12,
+  },
+  botonBuscarMapaText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  mapaCerrar: {
+    position: 'absolute',
+    top: 30,
+    right: 20,
+    backgroundColor: '#570707',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    zIndex: 100,
+  },
+  mapaCerrarText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  botonSeleccionarMapa: {
+    backgroundColor: '#0dd9ef',
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignSelf: 'center',
+    width: '80%',
+    marginBottom: 12,
+  },
+  botonSeleccionarMapaText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  resultadosContainer: {
+    marginTop: 12,
+    maxHeight: 200,
+  },
+  resultadosTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#5e5d62',
+    marginBottom: 8,
+  },
+  resultadoItem: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 6,
+  },
+  resultadoTexto: {
+    fontSize: 13,
+    color: '#111827',
+    lineHeight: 18,
   },
 });
