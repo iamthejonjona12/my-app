@@ -135,6 +135,19 @@ export default function AppLayout() {
           }}
         />
         <Drawer.Screen
+          name="mapa"
+          options={{
+            title: "Mapa",
+            drawerIcon: ({ color, size }) => (
+              <Ionicons
+                name="map-outline"
+                color={color as string}
+                size={size}
+              />
+            )
+          }}
+        />
+        <Drawer.Screen
           name="notificaciones"
           options={{
             title: "Notificaciones",
