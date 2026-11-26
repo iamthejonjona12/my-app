@@ -39,9 +39,9 @@ type Opcion = {
 };
 
 // ---------- Colores (transparentes, estilo vidrio) ----------
-const BANDA = 'rgba(87, 7, 7, 0.45)'; // banda exterior granate translúcida
+const BANDA = 'rgba(87, 7, 7, 0.88)'; // banda exterior granate, casi opaca
 const BANDA_BORDE = 'rgba(255, 255, 255, 0.22)';
-const DISCO = 'rgba(28, 18, 22, 0.62)'; // disco interior oscuro translúcido
+const DISCO = 'rgba(28, 18, 22, 0.9)'; // disco interior oscuro, casi opaco
 const ACTIVO = '#0dd9ef';
 const ROSA = '#bd1849';
 const GRANATE = '#570707';
@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 60,
   },
-  velo: { backgroundColor: 'rgba(15, 10, 12, 0.18)' },
+  velo: { backgroundColor: 'rgba(15, 10, 12, 0.3)' },
   abanicoCaja: { position: 'absolute' },
   banda: {
     position: 'absolute',
