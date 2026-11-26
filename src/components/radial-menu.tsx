@@ -10,13 +10,12 @@ import { BackHandler, PanResponder, Pressable, StyleSheet, View, useWindowDimens
 import Animated, {
   Extrapolation,
   FadeIn,
-  ZoomIn,
+  Easing,
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
   withDecay,
-  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -118,7 +117,7 @@ function IconoArco({
   const color = activa ? ACTIVO : '#fff';
   return (
     <Animated.View style={[styles.icono, { width: ANCHO, height: ALTO }, estilo]}>
-      <Animated.View entering={ZoomIn.delay(30 + indice * 40).springify().damping(13)} style={styles.iconoInterior}>
+      <Animated.View entering={FadeIn.delay(60 + indice * 25).duration(180)} style={styles.iconoInterior}>
         <Pressable
           onPress={onPress}
           hitSlop={6}
@@ -227,7 +226,8 @@ export function RadialMenu({ onAbrirFondo, onCerrarSesion }: Props) {
   const estiloFondo = useAnimatedStyle(() => ({ opacity: progreso.get() }));
 
   useEffect(() => {
-    progreso.set(withSpring(abierto ? 1 : 0, { damping: 16, stiffness: 150 }));
+    // Apertura y cierre suaves, sin rebote.
+    progreso.set(withTiming(abierto ? 1 : 0, { duration: 220, easing: Easing.out(Easing.cubic) }));
   }, [abierto, progreso]);
 
   // Al cambiar de grupo, la banda vuelve al principio.
