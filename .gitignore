@@ -44,3 +44,7 @@ example
 # generated native folders
 /ios
 /android
+
+# firebase deploy cache and init placeholder
+.firebase/
+/build

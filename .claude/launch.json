@@ -1,0 +1,31 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "expo-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8082"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--max-old-space-size=8192"
+      },
+      "port": 8082
+    },
+    {
+      "name": "web-dist",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "serve",
+        "--port",
+        "8083"
+      ],
+      "port": 8083
+    }
+  ]
+}

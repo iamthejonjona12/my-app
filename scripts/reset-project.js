@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+// Script de la plantilla de Expo para dejar el proyecto en blanco (npm run reset-project).
+
 /**
  * This script is used to reset the project to a blank state.
  * It deletes or moves the /src and /scripts directories to /example based on user input and creates a new /src/app directory with an index.tsx and _layout.tsx file.
@@ -10,12 +12,14 @@ const fs = require("fs");
 const path = require("path");
 const readline = require("readline");
 
+// Rutas: carpetas a mover/borrar y carpeta nueva de la app.
 const root = process.cwd();
 const oldDirs = ["src", "scripts"];
 const exampleDir = "example";
 const newAppDir = "src/app";
 const exampleDirPath = path.join(root, exampleDir);
 
+// Contenido del index.tsx y _layout.tsx que se crean de nuevo.
 const indexContent = `import { Text, View, StyleSheet } from "react-native";
 
 export default function Index() {
@@ -42,11 +46,14 @@ export default function RootLayout() {
 }
 `;
 
+// Interfaz para leer la respuesta del usuario en la terminal.
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout,
 });
 
+// Mueve las carpetas a /example (respuesta "y") o las borra (respuesta "n"),
+// y crea una carpeta src/app nueva con archivos básicos.
 const moveDirectories = async (userInput) => {
   try {
     if (userInput === "y") {
@@ -100,6 +107,7 @@ const moveDirectories = async (userInput) => {
   }
 };
 
+// Pregunta al usuario qué hacer con los archivos existentes.
 rl.question(
   "Do you want to move existing files to /example instead of deleting them? (Y/n): ",
   (answer) => {

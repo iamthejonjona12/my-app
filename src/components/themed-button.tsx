@@ -1,7 +1,12 @@
+// Botón reutilizable que adapta sus colores al tema (claro/oscuro).
+
+// Componentes de React Native y tipos para estilos.
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, type TextProps, type ViewStyle } from 'react-native';
 
+// Hook que devuelve los colores del tema actual.
 import { useTheme } from '@/hooks/use-theme';
 
+// Propiedades del botón: texto, acción, variante y estados de carga/deshabilitado.
 export type ThemedButtonProps = {
   title?: string;
   onPress?: () => void;
@@ -12,6 +17,7 @@ export type ThemedButtonProps = {
   textStyle?: TextProps['style'];
 };
 
+// Componente botón; recibe sus propiedades con valores por defecto.
 export function ThemedButton({
   title = 'Botón',
   onPress,
@@ -21,18 +27,25 @@ export function ThemedButton({
   style,
   textStyle,
 }: ThemedButtonProps) {
+  // Colores del tema actual.
   const theme = useTheme();
 
+  // Colores de fondo y de texto según la variante elegida.
   const backgroundColor =
     variant === 'primary' ? theme.text : variant === 'secondary' ? theme.backgroundElement : 'transparent';
   const textColor =
     variant === 'primary' ? theme.background : variant === 'secondary' ? theme.text : theme.text;
 
   return (
+    // Botón que se puede tocar.
     <TouchableOpacity
+      // Opacidad al presionarlo.
       activeOpacity={0.7}
+      // Se desactiva si está deshabilitado o cargando.
       disabled={disabled || loading}
+      // Función que se ejecuta al tocarlo.
       onPress={onPress}
+      // Combina los estilos según la variante y el estado.
       style={[
         styles.button,
         { backgroundColor },
@@ -41,15 +54,19 @@ export function ThemedButton({
         style,
       ]}
     >
+      {/* Mientras carga muestra un indicador en lugar del texto */}
       {loading ? (
+        // Indicador de carga.
         <ActivityIndicator color={textColor} />
       ) : (
+        // Texto del botón.
         <Text style={[styles.text, { color: textColor }, textStyle]}>{title}</Text>
       )}
     </TouchableOpacity>
   );
 }
 
+// Estilos base del botón.
 const styles = StyleSheet.create({
   button: {
     alignItems: 'center',

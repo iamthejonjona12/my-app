@@ -12,6 +12,8 @@
       "bundleIdentifier": "com.iamthejonyjona12.myapp",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "Esta app usa tu ubicación para mostrar y buscar direcciones en el mapa.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Esta app usa tu ubicación para mostrar y buscar direcciones en el mapa.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
@@ -23,12 +25,16 @@
     },
     "android": {
       "package": "com.iamthejonyjona12.myapp",
-      "versionCode": 4,
+      "googleServicesFile": "./google-services.json",
+      "versionCode": 6,
       "permissions": [
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_NETWORK_STATE",
+        "INTERNET"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -54,17 +60,25 @@
         }
       ],
       "expo-image",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-apple-authentication",
+      "@react-native-google-signin/google-signin",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "a785874f-af90-465e-bece-77145c11b5ab"
+        "projectId": "f80b2d83-752f-4422-a6a9-3f99c4adbb18"
       }
-    }
+    },
+    "owner": "iamthejonyjona"
   }
 }

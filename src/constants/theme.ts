@@ -7,6 +7,7 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+// Colores de la app para el modo claro y el modo oscuro.
 export const Colors = {
   light: {
     text: '#d11f1f',
@@ -24,8 +25,10 @@ export const Colors = {
   },
 } as const;
 
+// Nombre de un color disponible en ambos temas.
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
+// Fuentes según la plataforma (iOS, Android, web).
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */
@@ -51,6 +54,7 @@ export const Fonts = Platform.select({
   },
 });
 
+// Espaciados estándar en píxeles.
 export const Spacing = {
   half: 2,
   one: 4,
@@ -61,5 +65,7 @@ export const Spacing = {
   six: 64,
 } as const;
 
+// Espacio inferior reservado para la barra de pestañas.
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+// Ancho máximo del contenido en pantallas grandes.
 export const MaxContentWidth = 800;

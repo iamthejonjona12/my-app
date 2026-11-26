@@ -1,9 +1,12 @@
+// Enlace externo: en móvil abre la URL en un navegador dentro de la app; en web abre una pestaña nueva.
+
 import { Href, Link } from 'expo-router';
 import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
 import { type ComponentProps } from 'react';
 
 type Props = Omit<ComponentProps<typeof Link>, 'href'> & { href: Href & string };
 
+// Componente que envuelve Link de expo-router para manejar enlaces externos.
 export function ExternalLink({ href, ...rest }: Props) {
   return (
     <Link

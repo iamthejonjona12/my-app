@@ -1,4 +1,8 @@
+// Pantalla para recuperar la contraseña: envía un correo de restablecimiento con Firebase.
+
+// Importa React y el hook de estado.
 import React, { useState } from "react";
+// Componentes de React Native que usa la pantalla.
 import {
   View,
   TextInput,
@@ -11,66 +15,99 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
+// Función de Firebase que envía el correo para cambiar la contraseña.
 import { sendPasswordResetEmail } from "firebase/auth";
+// Instancia de autenticación de Firebase.
 import { auth } from "../firebaseConfig";
+// Hook para navegar entre pantallas.
 import { useRouter } from "expo-router";
+// Iconos de Ionicons.
 import { Ionicons } from "@expo/vector-icons";
 
+// Componente de la pantalla de restablecer contraseña.
 export default function ResetPassword() {
+  // Objeto para navegar entre pantallas.
   const router = useRouter();
+  // Correo escrito por el usuario e indicador de carga.
+  // Correo escrito por el usuario.
   const [email, setEmail] = useState("");
+  // true mientras se envía el correo.
   const [loading, setLoading] = useState(false);
 
+  // Valida el correo y pide a Firebase que envíe el enlace de restablecimiento.
   const restablecerContraseña = async () => {
+    // Si el correo está vacío, muestra un error y no sigue.
     if (!email.trim()) {
       Alert.alert("Error", "Ingresa tu correo electrónico");
       return;
     }
 
+    // Activa el indicador de carga.
     setLoading(true);
     try {
+      // Pide a Firebase que envíe el correo de restablecimiento.
       await sendPasswordResetEmail(auth, email.trim());
+      // Avisa que el correo fue enviado.
       Alert.alert(
         "Éxito",
         "Se envió un enlace de restablecimiento a tu correo electrónico."
       );
+      // Vuelve a la pantalla de login.
       router.replace("/login");
     } catch (error: any) {
+      // Muestra el error en la consola.
       console.error("Error restableciendo:", error);
+      // Mensaje de error por defecto.
       let mensaje = "No se pudo restablecer la contraseña";
+      // Si el correo no está registrado, cambia el mensaje.
       if (error.code === "auth/user-not-found") mensaje = "No existe una cuenta con este correo";
+      // Muestra el mensaje de error.
       Alert.alert("Error", mensaje);
     } finally {
+      // Al terminar, quita el indicador de carga.
       setLoading(false);
     }
   };
 
+  // Interfaz: formulario con el correo y botón para enviar el enlace.
   return (
+    // Evita que el teclado tape los campos.
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
+      {/* Círculos decorativos de fondo */}
       <View style={styles.bgGlowOne} />
       <View style={styles.bgGlowTwo} />
 
+      {/* Contenido desplazable. */}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {/* Tarjeta blanca con el formulario. */}
         <View style={styles.card}>
+          {/* Encabezado con botón para volver */}
           <View style={styles.headerRow}>
+            {/* Botón con flecha para volver a la pantalla anterior. */}
             <TouchableOpacity onPress={() => router.back()}>
+              {/* Icono de flecha hacia atrás. */}
               <Ionicons name="arrow-back-outline" size={24} color="#570707" />
             </TouchableOpacity>
+            {/* Título de la pantalla. */}
             <Text style={styles.title}>Restablecer contraseña</Text>
           </View>
 
+          {/* Texto de explicación. */}
           <Text style={styles.subtitle}>
             Ingresa tu correo electrónico para recibir el enlace de restablecimiento
           </Text>
 
+          {/* Campo del correo electrónico */}
+          {/* Etiqueta del campo. */}
           <Text style={styles.label}>Correo electrónico</Text>
+          {/* Campo del correo (teclado de correo, sin mayúsculas ni autocorrección). */}
           <TextInput
             style={[styles.input]}
             placeholder="tucorreo@ejemplo.com"
@@ -82,14 +119,20 @@ export default function ResetPassword() {
             autoCorrect={false}
           />
 
+          {/* Botón que envía el enlace (muestra un indicador mientras carga) */}
+          {/* Botón que llama a restablecerContraseña; se desactiva mientras carga. */}
           <TouchableOpacity style={styles.button} onPress={restablecerContraseña} activeOpacity={0.9} disabled={loading}>
             {loading ? (
+              // Círculo de carga.
               <ActivityIndicator color="#ffffff" size="small" />
             ) : (
+              // Texto del botón.
               <Text style={styles.buttonText}>Enviar enlace</Text>
             )}
           </TouchableOpacity>
 
+          {/* Enlace para volver al inicio de sesión */}
+          {/* Botón de texto para volver al login. */}
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.replace("/login")}>
             <Text style={styles.footer}>¿Ya tienes cuenta? Inicia sesión</Text>
           </TouchableOpacity>
@@ -99,6 +142,7 @@ export default function ResetPassword() {
   );
 }
 
+// Estilos de la pantalla.
 const styles = StyleSheet.create({
   container: {
     flex: 1,

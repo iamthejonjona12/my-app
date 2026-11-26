@@ -7,9 +7,12 @@
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.2.1",
+    "@react-native-community/netinfo": "12.0.1",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "@react-navigation/drawer": "^7.13.10",
     "@supabase/supabase-js": "^2.119.0",
     "expo": "~58.0.23",
+    "expo-apple-authentication": "~58.0.3",
     "expo-constants": "~58.0.15",
     "expo-dev-client": "~58.0.18",
     "expo-device": "~58.0.5",
@@ -21,6 +24,7 @@
     "expo-linking": "~58.0.16",
     "expo-notifications": "~58.1.8",
     "expo-router": "~58.0.30",
+    "expo-secure-store": "~58.0.3",
     "expo-splash-screen": "~58.0.13",
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
@@ -52,7 +56,9 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "build:web": "expo export --platform web",
+    "deploy:web": "expo export --platform web && firebase deploy --only hosting"
   },
   "private": true
 }

@@ -1,318 +1,668 @@
-import React, { useState } from "react";
+// Pantalla de registro: crea una cuenta con correo y contrase√±a o con Google.
+// Estilo elegante: encabezado oscuro con brillos, hoja blanca que sube desde
+// abajo, t√≠tulos con letra serif y animaci√≥n suave al entrar.
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   TextInput,
   StyleSheet,
   Text,
   Alert,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   ActivityIndicator,
+  StatusBar,
+  Animated,
+  Easing,
+  TextInputProps,
 } from "react-native";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth } from "../firebaseConfig";
 import { useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { AntDesign, Ionicons } from "@expo/vector-icons";
+import {
+  esCancelacionGoogle,
+  iniciarSesionConGoogle,
+  mensajeErrorGoogle,
+} from "../lib/google-auth";
 
+// ---------- Paleta de colores ----------
+const C = {
+  tinta: "#0E0B2B",          // fondo oscuro del encabezado
+  tintaSuave: "#1C1745",
+  brilloUno: "rgba(124, 58, 237, 0.45)",
+  brilloDos: "rgba(79, 70, 229, 0.40)",
+  primario: "#5B4FE9",
+  primarioOscuro: "#4338CA",
+  acento: "#C4B5FD",         // lila claro para detalles sobre fondo oscuro
+  superficie: "#FFFFFF",
+  campo: "#F5F6FA",
+  texto: "#0F172A",
+  textoSecundario: "#64748B",
+  textoTenue: "#A0A8B8",
+  borde: "#E6E8EF",
+  error: "#E11D48",
+  errorSuave: "#FFF1F3",
+  exito: "#10B981",
+  aviso: "#F59E0B",
+};
+
+// Letra serif para los t√≠tulos (da un toque elegante).
+const SERIF = Platform.select({ ios: "Georgia", android: "serif", default: "serif" });
+
+const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type Errores = Partial<Record<"nombre" | "email" | "password" | "confirm", string>>;
+
+// ---------- Seguridad de la contrase√±a (0 a 4) ----------
+function seguridadContrasena(pass: string) {
+  let puntos = 0;
+  if (pass.length >= 6) puntos++;
+  if (pass.length >= 10) puntos++;
+  if (/[A-Z]/.test(pass) && /[a-z]/.test(pass)) puntos++;
+  if (/\d/.test(pass) || /[^A-Za-z0-9]/.test(pass)) puntos++;
+  const niveles = [
+    { texto: "Muy d√©bil", color: C.error },
+    { texto: "D√©bil", color: C.error },
+    { texto: "Aceptable", color: C.aviso },
+    { texto: "Segura", color: C.exito },
+    { texto: "Muy segura", color: C.exito },
+  ];
+  return { puntos, ...niveles[puntos] };
+}
+
+// ---------- Campo de texto reutilizable ----------
+type CampoProps = TextInputProps & {
+  etiqueta: string;
+  icono: keyof typeof Ionicons.glyphMap;
+  error?: string;
+  esContrasena?: boolean;
+  inputRef?: React.RefObject<TextInput>;
+};
+
+function Campo({ etiqueta, icono, error, esContrasena, inputRef, ...props }: CampoProps) {
+  const [enfocado, setEnfocado] = useState(false);
+  const [visible, setVisible] = useState(false);
+  // Animaci√≥n del borde al enfocar (0 = normal, 1 = enfocado).
+  const foco = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(foco, {
+      toValue: enfocado ? 1 : 0,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+  }, [enfocado]);
+
+  const colorBorde = error
+    ? C.error
+    : foco.interpolate({ inputRange: [0, 1], outputRange: [C.campo, C.primario] });
+  const fondo = error
+    ? C.errorSuave
+    : foco.interpolate({ inputRange: [0, 1], outputRange: [C.campo, C.superficie] });
+  const colorIcono = error ? C.error : enfocado ? C.primario : C.textoTenue;
+
+  return (
+    <View style={styles.campo}>
+      <Text style={[styles.etiqueta, enfocado && { color: C.primario }]}>{etiqueta}</Text>
+      <Animated.View style={[styles.inputWrapper, { borderColor: colorBorde, backgroundColor: fondo }]}>
+        <Ionicons name={icono} size={18} color={colorIcono} />
+        <TextInput
+          ref={inputRef}
+          style={styles.input}
+          placeholderTextColor={C.textoTenue}
+          selectionColor={C.primario}
+          secureTextEntry={esContrasena && !visible}
+          onFocus={() => setEnfocado(true)}
+          onBlur={() => setEnfocado(false)}
+          accessibilityLabel={etiqueta}
+          {...props}
+        />
+        {esContrasena && (
+          <Pressable
+            onPress={() => setVisible(!visible)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={visible ? "Ocultar contrase√±a" : "Mostrar contrase√±a"}
+          >
+            <Ionicons name={visible ? "eye-off-outline" : "eye-outline"} size={19} color={C.textoTenue} />
+          </Pressable>
+        )}
+      </Animated.View>
+      {!!error && (
+        <View style={styles.errorFila}>
+          <Ionicons name="alert-circle" size={13} color={C.error} />
+          <Text style={styles.errorTexto}>{error}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ---------- Pantalla de registro ----------
 export default function Register() {
+  const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [nombre, setNombre] = useState("");
-  const [focusedInput, setFocusedInput] = useState<"email" | "password" | "confirm" | "nombre" | null>(null);
-  const [passwordVisible, setPasswordVisible] = useState(false);
-  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
+  const [errores, setErrores] = useState<Errores>({});
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const router = useRouter();
 
-  const togglePasswordVisibility = () => {
-    setPasswordVisible(!passwordVisible);
+  const refEmail = useRef<TextInput>(null);
+  const refPassword = useRef<TextInput>(null);
+  const refConfirm = useRef<TextInput>(null);
+
+  // Animaci√≥n de entrada: la hoja sube y aparece.
+  const entrada = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(entrada, {
+      toValue: 1,
+      duration: 650,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, []);
+  const animHoja = {
+    opacity: entrada,
+    transform: [{ translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
   };
 
-  const toggleConfirmPasswordVisibility = () => {
-    setConfirmPasswordVisible(!confirmPasswordVisible);
+  const ocupado = loading || googleLoading;
+  const seguridad = useMemo(() => seguridadContrasena(password), [password]);
+  const coinciden = confirmPassword.length > 0 && confirmPassword === password;
+
+  const limpiarError = (campo: keyof Errores) =>
+    setErrores((prev) => ({ ...prev, [campo]: undefined }));
+
+  const validar = () => {
+    const e: Errores = {};
+    if (!nombre.trim()) e.nombre = "Ingresa tu nombre completo";
+    if (!email.trim()) e.email = "Ingresa tu correo";
+    else if (!REGEX_CORREO.test(email.trim())) e.email = "El formato del correo no es v√°lido";
+    if (!password) e.password = "Crea una contrase√±a";
+    else if (password.length < 6) e.password = "Debe tener al menos 6 caracteres";
+    if (!confirmPassword) e.confirm = "Repite tu contrase√±a";
+    else if (password !== confirmPassword) e.confirm = "Las contrase√±as no coinciden";
+    setErrores(e);
+    return Object.keys(e).length === 0;
   };
 
   const registrar = async () => {
-    if (!email.trim() || !password.trim() || !confirmPassword.trim() || !nombre.trim()) {
-      Alert.alert("Error", "Por favor complete todos los campos");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      Alert.alert("Error", "Las contrase√±as no coinciden");
-      return;
-    }
-
-    if (password.length < 6) {
-      Alert.alert("Error", "La contrase√±a debe tener al menos 6 caracteres");
-      return;
-    }
-
+    if (!validar()) return;
     setLoading(true);
-
     try {
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       await updateProfile(cred.user, { displayName: nombre.trim() });
-      Alert.alert("√?xito", "Cuenta creada correctamente");
+      Alert.alert("¬°Bienvenido!", "Tu cuenta se cre√≥ correctamente.");
       router.replace("/");
     } catch (error: any) {
-      let mensaje = "No se pudo crear la cuenta";
-      if (error.code === "auth/email-already-in-use") mensaje = "Este correo ya est√° registrado";
-      else if (error.code === "auth/invalid-email") mensaje = "Correo electr√≥nico inv√°lido";
-      else if (error.code === "auth/weak-password") mensaje = "Contrase√±a muy d√©bil (m√≠nimo 6 caracteres)";
-      Alert.alert("Error", mensaje);
+      if (error.code === "auth/email-already-in-use") setErrores({ email: "Este correo ya est√° registrado" });
+      else if (error.code === "auth/invalid-email") setErrores({ email: "Correo electr√≥nico inv√°lido" });
+      else if (error.code === "auth/weak-password") setErrores({ password: "Contrase√±a muy d√©bil (m√≠nimo 6 caracteres)" });
+      else Alert.alert("No se pudo crear la cuenta", "Revisa tu conexi√≥n e int√©ntalo de nuevo.");
     } finally {
       setLoading(false);
     }
   };
 
+  const iniciarConGoogle = async () => {
+    setGoogleLoading(true);
+    try {
+      const user = await iniciarSesionConGoogle();
+      if (user) {
+        Alert.alert("¬°Bienvenido!", "Tu cuenta de Google se vincul√≥ correctamente.");
+        router.replace("/");
+      }
+    } catch (error) {
+      if (!esCancelacionGoogle(error)) Alert.alert("Error", mensajeErrorGoogle(error));
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
-      <View style={styles.bgGlowOne} />
-      <View style={styles.bgGlowTwo} />
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <StatusBar barStyle="light-content" backgroundColor={C.tinta} />
+
+      {/* Brillos decorativos del encabezado oscuro */}
+      <View style={[styles.brillo, styles.brilloUno]} />
+      <View style={[styles.brillo, styles.brilloDos]} />
+      <View style={styles.anillo} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        bounces={false}
       >
-        <View style={styles.card}>
+        {/* Encabezado */}
+        <View style={styles.header}>
           <View style={styles.logoWrap}>
             <Text style={styles.logo}>M</Text>
           </View>
+          <Text style={styles.kicker}>BIENVENIDO</Text>
+          <Text style={styles.title}>Crea tu cuenta</Text>
+          <Text style={styles.subtitle}>√önete en menos de un minuto.</Text>
+        </View>
 
-          <Text style={styles.title}>Crear cuenta</Text>
-          <Text style={styles.subtitle}>Reg√≠strate para comenzar</Text>
+        {/* Hoja blanca con el formulario */}
+        <Animated.View style={[styles.hoja, animHoja]}>
+          <View style={styles.asa} />
 
-          <Text style={styles.label}>Nombre completo</Text>
-          <TextInput
-            style={[styles.input, focusedInput === "nombre" && styles.inputFocused]}
+          <Campo
+            etiqueta="Nombre completo"
+            icono="person-outline"
             placeholder="Juan P√©rez"
-            placeholderTextColor="#9aa0a6"
             value={nombre}
-            onChangeText={setNombre}
+            onChangeText={(t) => { setNombre(t); limpiarError("nombre"); }}
             autoCapitalize="words"
             autoCorrect={false}
-            onFocus={() => setFocusedInput("nombre")}
-            onBlur={() => setFocusedInput(null)}
+            autoComplete="name"
+            textContentType="name"
+            returnKeyType="next"
+            onSubmitEditing={() => refEmail.current?.focus()}
+            error={errores.nombre}
           />
 
-          <Text style={styles.label}>Correo electr√≥nico</Text>
-          <TextInput
-            style={[styles.input, focusedInput === "email" && styles.inputFocused]}
+          <Campo
+            inputRef={refEmail}
+            etiqueta="Correo electr√≥nico"
+            icono="mail-outline"
             placeholder="tucorreo@ejemplo.com"
-            placeholderTextColor="#9aa0a6"
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(t) => { setEmail(t); limpiarError("email"); }}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
-            onFocus={() => setFocusedInput("email")}
-            onBlur={() => setFocusedInput(null)}
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            onSubmitEditing={() => refPassword.current?.focus()}
+            error={errores.email}
           />
 
-          <Text style={styles.label}>Contrase√±a</Text>
-          <TouchableOpacity
-            style={styles.inputWrapper}
-            onPress={togglePasswordVisibility}
-          >
-            <TextInput
-              style={[styles.input, focusedInput === "password" && styles.inputFocused]}
-              placeholder="‚?¢‚?¢‚?¢‚?¢‚?¢‚?¢‚?¢‚?¢"
-              placeholderTextColor="#9aa0a6"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!passwordVisible}
-              onFocus={() => setFocusedInput("password")}
-              onBlur={() => setFocusedInput(null)}
-            />
-            <Ionicons
-              name={passwordVisible ? "eye-off-outline" : "eye-outline"}
-              size={20}
-              color="#9aa0a6"
-              style={styles.eyeIcon}
-            />
-          </TouchableOpacity>
+          <Campo
+            inputRef={refPassword}
+            etiqueta="Contrase√±a"
+            icono="lock-closed-outline"
+            placeholder="M√≠nimo 6 caracteres"
+            value={password}
+            onChangeText={(t) => { setPassword(t); limpiarError("password"); }}
+            esContrasena
+            autoCapitalize="none"
+            autoComplete="password-new"
+            textContentType="newPassword"
+            returnKeyType="next"
+            onSubmitEditing={() => refConfirm.current?.focus()}
+            error={errores.password}
+          />
 
-          <Text style={styles.label}>Confirmar contrase√±a</Text>
-          <TouchableOpacity
-            style={styles.inputWrapper}
-            onPress={toggleConfirmPasswordVisibility}
-          >
-            <TextInput
-              style={[styles.input, focusedInput === "confirm" && styles.inputFocused]}
-              placeholder="‚?¢‚?¢‚?¢‚?¢‚?¢‚?¢‚?¢‚?¢"
-              placeholderTextColor="#9aa0a6"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry={!confirmPasswordVisible}
-              onFocus={() => setFocusedInput("confirm")}
-              onBlur={() => setFocusedInput(null)}
-            />
-            <Ionicons
-              name={confirmPasswordVisible ? "eye-off-outline" : "eye-outline"}
-              size={20}
-              color="#9aa0a6"
-              style={styles.eyeIcon}
-            />
-          </TouchableOpacity>
+          {/* Medidor de seguridad */}
+          {password.length > 0 && !errores.password && (
+            <View style={styles.medidor}>
+              <View style={styles.medidorBarras}>
+                {[0, 1, 2, 3].map((i) => (
+                  <View
+                    key={i}
+                    style={[styles.medidorBarra, { backgroundColor: i < seguridad.puntos ? seguridad.color : C.borde }]}
+                  />
+                ))}
+              </View>
+              <Text style={[styles.medidorTexto, { color: seguridad.color }]}>{seguridad.texto}</Text>
+            </View>
+          )}
 
-          <TouchableOpacity style={styles.button} onPress={registrar} activeOpacity={0.9} disabled={loading}>
+          <Campo
+            inputRef={refConfirm}
+            etiqueta="Confirmar contrase√±a"
+            icono={coinciden ? "checkmark-circle-outline" : "shield-checkmark-outline"}
+            placeholder="Repite tu contrase√±a"
+            value={confirmPassword}
+            onChangeText={(t) => { setConfirmPassword(t); limpiarError("confirm"); }}
+            esContrasena
+            autoCapitalize="none"
+            textContentType="newPassword"
+            returnKeyType="done"
+            onSubmitEditing={registrar}
+            error={errores.confirm}
+          />
+
+          {/* Bot√≥n principal */}
+          <Pressable
+            onPress={registrar}
+            disabled={ocupado}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.button,
+              pressed && { backgroundColor: C.primarioOscuro, transform: [{ scale: 0.985 }] },
+              ocupado && styles.deshabilitado,
+            ]}
+          >
             {loading ? (
-              <ActivityIndicator color="#ffffff" size="small" />
+              <ActivityIndicator color="#FFFFFF" size="small" />
             ) : (
-              <Text style={styles.buttonText}>Registrarse</Text>
+              <View style={styles.buttonFila}>
+                <Text style={styles.buttonText}>Crear cuenta</Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              </View>
             )}
-          </TouchableOpacity>
+          </Pressable>
 
-          <TouchableOpacity activeOpacity={0.8} onPress={() => router.replace("/login")}>
-            <Text style={styles.footer}>¬øYa tienes cuenta? Inicia sesi√≥n</Text>
-          </TouchableOpacity>
-        </View>
+          {/* Separador */}
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>o contin√∫a con</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Bot√≥n de Google */}
+          <Pressable
+            onPress={iniciarConGoogle}
+            disabled={ocupado}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.googleButton,
+              pressed && { backgroundColor: C.campo },
+              ocupado && styles.deshabilitado,
+            ]}
+          >
+            {googleLoading ? (
+              <ActivityIndicator color={C.primario} size="small" />
+            ) : (
+              <>
+                <AntDesign name="google" size={18} color="#DB4437" />
+                <Text style={styles.googleButtonText}>Google</Text>
+              </>
+            )}
+          </Pressable>
+
+          {/* Pie */}
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>¬øYa tienes una cuenta?</Text>
+            <Pressable onPress={() => router.replace("/login")} hitSlop={8}>
+              <Text style={styles.footerLink}>Inicia sesi√≥n</Text>
+            </Pressable>
+          </View>
+
+          <Text style={styles.legal}>
+            Al registrarte aceptas los <Text style={styles.legalLink}>T√©rminos</Text> y la{" "}
+            <Text style={styles.legalLink}>Pol√≠tica de privacidad</Text>.
+          </Text>
+        </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
+// ---------- Estilos ----------
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#eef2ff",
-    position: "relative",
+    backgroundColor: C.tinta,
   },
-  bgGlowOne: {
+
+  // Decoraci√≥n del fondo oscuro
+  brillo: {
     position: "absolute",
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: "rgba(99, 102, 241, 0.18)",
-    top: -60,
-    right: -40,
+    borderRadius: 999,
   },
-  bgGlowTwo: {
+  brilloUno: {
+    width: 300,
+    height: 300,
+    backgroundColor: C.brilloUno,
+    top: -120,
+    right: -90,
+  },
+  brilloDos: {
+    width: 240,
+    height: 240,
+    backgroundColor: C.brilloDos,
+    top: 60,
+    left: -130,
+  },
+  anillo: {
     position: "absolute",
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: "rgba(168, 85, 247, 0.12)",
-    bottom: -40,
-    left: -50,
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    borderWidth: 1,
+    borderColor: "rgba(196, 181, 253, 0.18)",
+    top: 40,
+    right: 30,
   },
+
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "center",
-    padding: 24,
   },
-  card: {
-    backgroundColor: "rgba(255, 255, 255, 0.88)",
-    borderRadius: 28,
-    padding: 28,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.8)",
-    shadowColor: "#312e81",
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    elevation: 10,
+
+  // Encabezado
+  header: {
+    paddingTop: 72,
+    paddingHorizontal: 28,
+    paddingBottom: 36,
   },
   logoWrap: {
-    width: 72,
-    height: 72,
-    backgroundColor: "#eef2ff",
-    borderRadius: 22,
-    alignSelf: "center",
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.22)",
+    backgroundColor: "rgba(255,255,255,0.08)",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 16,
-    shadowColor: "#4f46e5",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 14,
-    elevation: 6,
-  },
-  logo: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: "#4f46e5",
-    textAlign: "center",
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: "800",
-    color: "#1f2937",
-    textAlign: "center",
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: "#6b7280",
-    textAlign: "center",
     marginBottom: 28,
   },
-  label: {
-    marginBottom: 8,
-    fontSize: 13,
-    color: "#4b5563",
+  logo: {
+    fontFamily: SERIF,
+    fontSize: 22,
     fontWeight: "700",
-    letterSpacing: 0.2,
+    color: "#FFFFFF",
+  },
+  kicker: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 2.5,
+    color: C.acento,
+    marginBottom: 8,
+  },
+  title: {
+    fontFamily: SERIF,
+    fontSize: 34,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    marginTop: 8,
+    fontSize: 15,
+    color: "rgba(255,255,255,0.62)",
+  },
+
+  // Hoja blanca
+  hoja: {
+    flexGrow: 1,
+    backgroundColor: C.superficie,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingHorizontal: 24,
+    paddingTop: 14,
+    paddingBottom: 36,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  asa: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: C.borde,
+    marginBottom: 22,
+  },
+
+  // Campos
+  campo: {
+    marginBottom: 16,
+  },
+  etiqueta: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: C.textoSecundario,
+    marginBottom: 7,
+    marginLeft: 2,
   },
   inputWrapper: {
+    height: 52,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f8fafc",
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    borderRadius: 16,
+    gap: 10,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginBottom: 18,
+    borderRadius: 14,
+    borderWidth: 1.5,
   },
   input: {
     flex: 1,
-    fontSize: 16,
-    color: "#111827",
+    fontSize: 15.5,
+    color: C.texto,
+    paddingVertical: 0,
   },
-  eyeIcon: {
-    marginLeft: 8,
-  },
-  inputFocused: {
-    borderColor: "#818cf8",
-    backgroundColor: "#ffffff",
-    shadowColor: "#818cf8",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  button: {
-    backgroundColor: "#4f46e5",
-    borderRadius: 16,
-    paddingVertical: 16,
+  errorFila: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 5,
+    marginTop: 6,
+    marginLeft: 2,
+  },
+  errorTexto: {
+    fontSize: 12.5,
+    color: C.error,
+    fontWeight: "500",
+  },
+
+  // Medidor
+  medidor: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: -6,
+    marginBottom: 16,
+    marginHorizontal: 2,
+  },
+  medidorBarras: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 5,
+  },
+  medidorBarra: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+  },
+  medidorTexto: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    minWidth: 70,
+    textAlign: "right",
+  },
+
+  // Bot√≥n principal
+  button: {
+    height: 56,
     marginTop: 8,
-    shadowColor: "#4f46e5",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.26,
+    borderRadius: 16,
+    backgroundColor: C.primario,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: C.primario,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.35,
     shadowRadius: 16,
     elevation: 6,
   },
+  buttonFila: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   buttonText: {
-    color: "#ffffff",
-    fontSize: 17,
+    color: "#FFFFFF",
+    fontSize: 16,
     fontWeight: "700",
     letterSpacing: 0.3,
   },
-  footer: {
-    marginTop: 22,
-    textAlign: "center",
-    color: "#4f46e5",
-    fontWeight: "700",
+  deshabilitado: {
+    opacity: 0.6,
+  },
+
+  // Separador
+  dividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginVertical: 22,
+  },
+  dividerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#CBD2DE",
+  },
+  dividerText: {
+    fontSize: 12,
+    color: C.textoTenue,
+  },
+
+  // Bot√≥n de Google
+  googleButton: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.borde,
+    backgroundColor: C.superficie,
+  },
+  googleButtonText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: C.texto,
+  },
+
+  // Pie
+  footerRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 26,
+  },
+  footerText: {
     fontSize: 14,
+    color: C.textoSecundario,
+  },
+  footerLink: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: C.primario,
+  },
+  legal: {
+    marginTop: 14,
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: C.textoTenue,
+    textAlign: "center",
+    paddingHorizontal: 12,
+  },
+  legalLink: {
+    color: C.textoSecundario,
+    textDecorationLine: "underline",
   },
 });

@@ -1,3 +1,4 @@
+// Tipos de TypeScript para el archivo firebaseConfig.js.
 import { Auth } from "firebase/auth";
 import { Database } from "firebase/database";
 

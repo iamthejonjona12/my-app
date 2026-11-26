@@ -1,8 +1,11 @@
+// Texto que usa los colores del tema y estilos predefinidos (título, subtítulo, enlace, código...).
+
 import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+// Propiedades: las de Text más el tipo de estilo y el color del tema.
 export type ThemedTextProps = TextProps & {
   type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
   themeColor?: ThemeColor;
@@ -13,6 +16,7 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 
   return (
     <Text
+      // Se aplica el color del tema y el estilo correspondiente al tipo.
       style={[
         { color: theme[themeColor ?? 'text'] },
         type === 'default' && styles.default,
@@ -30,6 +34,7 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   );
 }
 
+// Estilos para cada tipo de texto.
 const styles = StyleSheet.create({
   small: {
     fontSize: 14,

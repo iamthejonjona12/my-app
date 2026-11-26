@@ -1,3 +1,5 @@
+// Sección plegable: al tocar el título se muestra u oculta el contenido.
+
 import { SymbolView } from 'expo-symbols';
 import { PropsWithChildren, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
@@ -8,7 +10,9 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+// Componente Collapsible con título y contenido.
 export function Collapsible({ children, title }: PropsWithChildren & { title: string }) {
+  // Indica si la sección está abierta.
   const [isOpen, setIsOpen] = useState(false);
   const theme = useTheme();
 
@@ -17,6 +21,7 @@ export function Collapsible({ children, title }: PropsWithChildren & { title: st
       <Pressable
         style={({ pressed }) => [styles.heading, pressed && styles.pressedHeading]}
         onPress={() => setIsOpen((value) => !value)}>
+        {/* Flecha que gira según si está abierto o cerrado */}
         <ThemedView type="backgroundElement" style={styles.button}>
           <SymbolView
             name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
@@ -29,6 +34,7 @@ export function Collapsible({ children, title }: PropsWithChildren & { title: st
 
         <ThemedText type="small">{title}</ThemedText>
       </Pressable>
+      {/* Contenido visible solo cuando está abierto, con animación de aparición */}
       {isOpen && (
         <Animated.View entering={FadeIn.duration(200)}>
           <ThemedView type="backgroundElement" style={styles.content}>
@@ -40,6 +46,7 @@ export function Collapsible({ children, title }: PropsWithChildren & { title: st
   );
 }
 
+// Estilos de la sección plegable.
 const styles = StyleSheet.create({
   heading: {
     flexDirection: 'row',
