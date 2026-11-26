@@ -28,6 +28,8 @@ import { AppDrawerContent, MARCA } from '@/components/app-drawer-content';
 import { FondoProvider, OPACIDAD_VELO, useFondo } from '@/context/background-context';
 // Ventana para elegir el color de fondo.
 import { BackgroundColorPicker } from '@/components/background-color-picker';
+// Menú radial flotante (reemplaza al menú lateral).
+import { RadialMenu } from '@/components/radial-menu';
 // Hook de estado.
 import { useState } from 'react';
 
@@ -101,7 +103,7 @@ function AppDrawer() {
         drawerContent={(props) => <AppDrawerContent {...props} />}
         screenOptions={{
           // Barra superior personalizada: menú, título, perfil y cerrar sesión.
-          header: ({ navigation, route, options }) => (
+          header: ({ route, options }) => (
             // Contenedor de la barra superior.
             <View>
               {/* Barra superior. */}
@@ -109,12 +111,6 @@ function AppDrawer() {
                 style={{ backgroundColor: MARCA.granate, elevation: 6 }}
                 theme={{ colors: { onSurface: '#fff', onSurfaceVariant: '#fff' } }}
               >
-                {/* Botón que abre o cierra el menú lateral. */}
-                <Appbar.Action
-                  icon="menu"
-                  color="#fff"
-                  onPress={() => navigation.toggleDrawer()}
-                />
                 {/* Título de la pantalla actual. */}
                 <Appbar.Content
                   title={options.title || route.name}
@@ -156,6 +152,8 @@ function AppDrawer() {
           drawerLabelStyle: { fontSize: fs(15), fontWeight: '600' },
           // Ancho y fondo del menú.
           drawerStyle: { backgroundColor: MARCA.granateOscuro, width: 290 },
+          // El menú lateral ya no se abre deslizando: ahora se usa el menú radial.
+          swipeEnabled: false,
           // Animación del menú: se desliza empujando la pantalla.
           drawerType: 'slide',
           // Oscurece la pantalla detrás del menú.
@@ -286,6 +284,8 @@ function AppDrawer() {
           }}
         />
       </Drawer>
+      {/* Menú radial: botón flotante arrastrable que abre el anillo de opciones. */}
+      <RadialMenu onAbrirFondo={() => setSelectorVisible(true)} onCerrarSesion={cerrarSesion} />
       {/* Ventana para elegir el color de fondo. */}
       <BackgroundColorPicker visible={selectorVisible} onClose={() => setSelectorVisible(false)} />
     </PaperProvider>

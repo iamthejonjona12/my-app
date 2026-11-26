@@ -7,6 +7,10 @@ import { fs, anchoContenido } from '@/constants/responsive';
 import { View, Text, TextInput, ScrollView, StyleSheet, Alert, TouchableOpacity, Modal } from 'react-native';
 // Campo con sugerencias mientras se escribe (estilo VS Code).
 import AutocompleteInput, { type Sugerencia } from '../../components/autocomplete-input';
+// Ventana para elegir la hora tocando (sin escribir).
+import TimePickerModal from '../../components/time-picker-modal';
+// Iconos de Ionicons.
+import { Ionicons } from '@expo/vector-icons';
 // Importa React y los hooks de estado, efecto y memoria.
 import React, {useState, useEffect, useMemo} from 'react';
 // Botón y elementos de lista de react-native-paper.
@@ -62,8 +66,10 @@ export default function Reservas() {
   const [nombreDueno, setNombreDueno] = useState("");
   // Fecha elegida.
   const [fecha, setFecha] = useState("");
-  // Hora escrita.
+  // Hora elegida (hh:mm).
   const [hora, setHora] = useState("");
+  // Si la ventana de la hora está abierta.
+  const [mostrarModalHora, setMostrarModalHora] = useState(false);
   // Servicio escrito.
   const [servicio, setServicio] = useState("");
   // Estado del calendario (modal y fecha mostrada).
@@ -126,7 +132,10 @@ export default function Reservas() {
   // Confirma la fecha elegida y cierra el calendario.
   const confirmarFecha = () => {
     // Guarda la fecha formateada en el formulario.
-    setFecha(formatFecha(fechaActual));
+    const nueva = formatFecha(fechaActual);
+    setFecha(nueva);
+    // Si la hora elegida ya está ocupada en la nueva fecha, se borra para elegir otra.
+    if (hora && reservas.some((r) => r.fecha === nueva && r.hora === hora)) setHora("");
     // Cierra el calendario.
     setMostrarModalFecha(false);
   };
@@ -367,14 +376,14 @@ export default function Reservas() {
           </Text>
         </TouchableOpacity>
 
-        {/* Campo de la hora. */}
-        <TextInput
-          style={styles.input}
-          placeholder="Hora (hh:mm)"
-          placeholderTextColor="#4B5563"
-          value={hora}
-          onChangeText={setHora}
-        />
+        {/* Campo de la hora: al tocarlo se abre la ventana para elegirla. */}
+        <TouchableOpacity style={[styles.input, styles.horaCampo]} onPress={() => setMostrarModalHora(true)}>
+          <Ionicons name="time-outline" size={18} color={hora ? '#570707' : '#4B5563'} />
+          <Text style={[styles.horaCampoTxt, !hora && styles.horaCampoPlaceholder]}>
+            {hora || "Seleccionar hora"}
+          </Text>
+          <Ionicons name="chevron-down" size={16} color="#6b7280" />
+        </TouchableOpacity>
         {/* Campo del servicio. */}
         <TextInput
           style={styles.input}
@@ -435,6 +444,16 @@ export default function Reservas() {
           ))
         )}
       </ScrollView>
+
+      {/* Ventana para elegir la hora */}
+      <TimePickerModal
+        visible={mostrarModalHora}
+        valor={hora}
+        fecha={fecha}
+        ocupadas={reservas.filter((r) => r.fecha === fecha && r.hora).map((r) => r.hora)}
+        onSelect={setHora}
+        onClose={() => setMostrarModalHora(false)}
+      />
 
       {/* Ventana con el calendario para elegir la fecha */}
       {/* Ventana transparente con el calendario. */}
@@ -568,6 +587,9 @@ const styles = StyleSheet.create({
   fechaPlaceholder: { fontSize: fs(16), color: '#4B5563', padding: 10 },
   fechaText: { fontSize: fs(16), color: '#111827', padding: 10 },
   fechaInput: { cursor: 'pointer' },
+  horaCampo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
+  horaCampoTxt: { flex: 1, fontSize: fs(16), color: '#111827', fontWeight: '600' },
+  horaCampoPlaceholder: { color: '#4B5563', fontWeight: '400' },
   fechaModalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
