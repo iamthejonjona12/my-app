@@ -2,6 +2,8 @@
 // lista de pantallas y botón para cerrar sesión.
 
 // React.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import React from 'react';
 // Componentes básicos de React Native.
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -139,7 +141,7 @@ const styles = StyleSheet.create({
   },
   marcaTexto: {
     color: '#fff',
-    fontSize: 20,
+    fontSize: fs(20),
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -158,17 +160,17 @@ const styles = StyleSheet.create({
   },
   avatarTexto: {
     color: '#fff',
-    fontSize: 26,
+    fontSize: fs(26),
     fontWeight: '800',
   },
   nombre: {
     color: '#fff',
-    fontSize: 17,
+    fontSize: fs(17),
     fontWeight: '700',
   },
   correo: {
     color: 'rgba(255,255,255,0.75)',
-    fontSize: 13,
+    fontSize: fs(13),
     marginTop: 2,
   },
   listaScroll: {
@@ -198,7 +200,7 @@ const styles = StyleSheet.create({
   },
   botonSalirTexto: {
     color: '#fff',
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '700',
   },
 });

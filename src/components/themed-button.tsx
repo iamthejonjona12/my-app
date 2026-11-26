@@ -1,6 +1,8 @@
 // Botón reutilizable que adapta sus colores al tema (claro/oscuro).
 
 // Componentes de React Native y tipos para estilos.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, type TextProps, type ViewStyle } from 'react-native';
 
 // Hook que devuelve los colores del tema actual.
@@ -76,7 +78,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   text: {
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: 600,
   },
   disabled: {

@@ -1,6 +1,8 @@
 // Barra que avisa al usuario si está sin conexión, sincronizando o con cambios pendientes.
 
 // Importa React.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import React from 'react';
 // Componentes básicos: estilos, texto y contenedor.
 import { StyleSheet, Text, View } from 'react-native';
@@ -63,7 +65,7 @@ const styles = StyleSheet.create({
   },
   text: {
     color: '#fff',
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '600',
     flex: 1,
   },

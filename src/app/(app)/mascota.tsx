@@ -2,6 +2,8 @@
 // y permite subir nuevos archivos, abrirlos o eliminarlos.
 
 // Componentes de React Native que usa la pantalla.
+// Tamaño de letra y ancho máximo adaptados a la pantalla.
+import { fs, anchoContenido } from '@/constants/responsive';
 import {
   View,
   Text,
@@ -244,7 +246,7 @@ export default function Mascota() {
     <ScrollView
       style={styles.container}
       // Márgenes según la pantalla.
-      contentContainerStyle={[styles.content, {
+      contentContainerStyle={[anchoContenido, styles.content, {
         paddingTop: insets.top + 70,
         paddingBottom: 80 + insets.bottom,
       }]}
@@ -455,12 +457,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 24,
+    fontSize: fs(24),
     fontWeight: 'bold',
     color: '#5e5d62',
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
     marginTop: 2,
   },
@@ -478,6 +480,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0dd9ef',
     paddingVertical: 12,
     borderRadius: 10,
+    paddingHorizontal: 8,
   },
   actionButtonSecondary: {
     backgroundColor: '#570707',
@@ -488,7 +491,9 @@ const styles = StyleSheet.create({
   actionText: {
     color: '#fff',
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: fs(14),
+    flexShrink: 1,
+    textAlign: 'center',
   },
   uploadingRow: {
     flexDirection: 'row',
@@ -498,7 +503,7 @@ const styles = StyleSheet.create({
   },
   uploadingText: {
     color: '#5e5d62',
-    fontSize: 14,
+    fontSize: fs(14),
   },
   emptyContainer: {
     alignItems: 'center',
@@ -506,18 +511,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyText: {
-    fontSize: 18,
+    fontSize: fs(18),
     color: '#999',
     textAlign: 'center',
   },
   emptyHint: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#bbb',
     textAlign: 'center',
     marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: fs(17),
     fontWeight: 'bold',
     color: '#570707',
     marginTop: 14,
@@ -549,11 +554,11 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   cardName: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#333',
   },
   cardMeta: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#999',
     marginTop: 2,
   },
@@ -585,12 +590,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   docName: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#333',
   },
   docMeta: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#999',
     marginTop: 2,
   },

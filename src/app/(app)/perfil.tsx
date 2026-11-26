@@ -3,6 +3,8 @@
 // Sol retro con franjas, cuadrícula de neón en perspectiva, textos que brillan
 // y un anillo de luz que pulsa alrededor del avatar. Sin dependencias nuevas.
 
+// Tamaño de letra y ancho máximo adaptados a la pantalla.
+import { fs, anchoContenido } from '@/constants/responsive';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -272,6 +274,7 @@ export default function Perfil() {
 
       <ScrollView
         contentContainerStyle={[
+          anchoContenido,
           styles.content,
           { paddingTop: insets.top + 70, paddingBottom: 60 + insets.bottom },
         ]}
@@ -427,14 +430,14 @@ const styles = StyleSheet.create({
   },
   vacioTitulo: {
     fontFamily: MONO,
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: '700',
     letterSpacing: 4,
     color: N.cian,
     marginTop: 8,
   },
   vacioTexto: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: N.textoTenue,
   },
   content: {
@@ -575,14 +578,14 @@ const styles = StyleSheet.create({
   },
   avatarIniciales: {
     fontFamily: MONO,
-    fontSize: 34,
+    fontSize: fs(34),
     fontWeight: '800',
     color: N.rosa,
   },
 
   // Nombre y correo
   heroNombre: {
-    fontSize: 26,
+    fontSize: fs(26),
     fontWeight: '900',
     fontStyle: 'italic',
     color: '#FFF0FA',
@@ -591,7 +594,7 @@ const styles = StyleSheet.create({
   },
   heroCorreo: {
     fontFamily: MONO,
-    fontSize: 13,
+    fontSize: fs(13),
     color: N.cian,
     marginTop: 6,
     textAlign: 'center',
@@ -610,7 +613,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   proveedorPillTexto: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     letterSpacing: 0.3,
   },
@@ -630,7 +633,7 @@ const styles = StyleSheet.create({
   },
   seccionTitulo: {
     fontFamily: MONO,
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     letterSpacing: 3,
     color: N.cian,
@@ -665,13 +668,13 @@ const styles = StyleSheet.create({
   },
   filaEtiqueta: {
     fontFamily: MONO,
-    fontSize: 10.5,
+    fontSize: fs(10.5),
     fontWeight: '700',
     color: N.textoTenue,
     letterSpacing: 1.5,
   },
   filaValor: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '600',
     color: N.texto,
     marginTop: 4,
@@ -688,8 +691,8 @@ const styles = StyleSheet.create({
   },
   nota: {
     flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: fs(12),
+    lineHeight: fs(18),
     color: N.textoTenue,
   },
 
@@ -712,7 +715,7 @@ const styles = StyleSheet.create({
   },
   botonSalirTexto: {
     fontFamily: MONO,
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: '800',
     letterSpacing: 3,
     color: N.rosa,

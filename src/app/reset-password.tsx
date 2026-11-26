@@ -1,6 +1,8 @@
 // Pantalla para recuperar la contraseña: envía un correo de restablecimiento con Firebase.
 
 // Importa React y el hook de estado.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import React, { useState } from "react";
 // Componentes de React Native que usa la pantalla.
 import {
@@ -171,6 +173,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     padding: 24,
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
   },
   card: {
     backgroundColor: "rgba(255, 255, 255, 0.88)",
@@ -191,21 +196,21 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 28,
+    fontSize: fs(28),
     fontWeight: "800",
     color: "#1f2937",
     textAlign: "center",
     marginBottom: 6,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: fs(15),
     color: "#6b7280",
     textAlign: "center",
     marginBottom: 28,
   },
   label: {
     marginBottom: 8,
-    fontSize: 13,
+    fontSize: fs(13),
     color: "#4b5563",
     fontWeight: "700",
     letterSpacing: 0.2,
@@ -219,7 +224,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
     backgroundColor: '#fff',
     color: '#111827',
-    fontSize: 16,
+    fontSize: fs(16),
   },
   button: {
     backgroundColor: "#4f46e5",
@@ -235,7 +240,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "#ffffff",
-    fontSize: 17,
+    fontSize: fs(17),
     fontWeight: "700",
     letterSpacing: 0.3,
   },
@@ -244,6 +249,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: "#4f46e5",
     fontWeight: "700",
-    fontSize: 14,
+    fontSize: fs(14),
   },
 });

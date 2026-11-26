@@ -2,6 +2,8 @@
 // su ficha completa con fotos, documentos, reservas y consultas.
 
 // Componentes de React Native que usa la pantalla.
+// Tamaño de letra y ancho máximo adaptados a la pantalla.
+import { fs, anchoContenido } from '@/constants/responsive';
 import {
   ActivityIndicator,
   Linking,
@@ -612,6 +614,7 @@ export default function Historial() {
       style={styles.container}
       // Márgenes según la pantalla.
       contentContainerStyle={[
+        anchoContenido,
         styles.content,
         {
           paddingTop: insets.top + 70,
@@ -1255,12 +1258,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontSize: 24,
+    fontSize: fs(24),
     fontWeight: 'bold',
     color: '#5e5d62',
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
     marginTop: 4,
     marginBottom: 16,
@@ -1287,7 +1290,7 @@ const styles = StyleSheet.create({
   switchText: {
     color: '#570707',
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: fs(12),
   },
   searchInput: {
     width: '100%',
@@ -1300,7 +1303,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#5e5d62',
   },
   inlineLoading: {
@@ -1331,12 +1334,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pacienteNombre: {
-    fontSize: 17,
+    fontSize: fs(17),
     fontWeight: 'bold',
     color: '#570707',
   },
   pacienteMeta: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#5e5d62',
     marginTop: 2,
   },
@@ -1346,17 +1349,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyText: {
-    fontSize: 18,
+    fontSize: fs(18),
     color: '#999',
     textAlign: 'center',
   },
   emptyHint: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#bbb',
     textAlign: 'center',
   },
   emptySection: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#999',
     marginTop: 8,
     marginBottom: 12,
@@ -1372,7 +1375,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   emptyCardText: {
-    fontSize: 15,
+    fontSize: fs(15),
     color: '#999',
     textAlign: 'center',
   },
@@ -1406,12 +1409,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pacienteCardNombre: {
-    fontSize: 20,
+    fontSize: fs(20),
     fontWeight: 'bold',
     color: '#570707',
   },
   pacienteCardMeta: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#5e5d62',
     marginTop: 2,
   },
@@ -1425,14 +1428,14 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   detalleLabel: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     color: '#5e5d62',
     marginRight: 4,
   },
   detalleValue: {
     flex: 1,
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#333',
   },
   summaryRow: {
@@ -1449,13 +1452,13 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   summaryNumber: {
-    fontSize: 22,
+    fontSize: fs(22),
     fontWeight: 'bold',
     color: '#333',
     marginTop: 4,
   },
   summaryLabel: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#888',
     marginTop: 2,
   },
@@ -1466,14 +1469,15 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: fs(17),
     fontWeight: 'bold',
     color: '#570707',
     marginTop: 16,
     marginBottom: 8,
+    flexShrink: 1,
   },
   subSectionTitle: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: 'bold',
     color: '#570707',
     marginTop: 12,
@@ -1498,7 +1502,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f2f2f2',
   },
   photoName: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#555',
     paddingHorizontal: 8,
     paddingVertical: 6,
@@ -1517,12 +1521,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   docName: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#333',
   },
   docMeta: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#999',
     marginTop: 2,
   },
@@ -1554,12 +1558,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: 'bold',
     color: '#570707',
   },
   cardMeta: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#5e5d62',
     marginTop: 2,
   },
@@ -1575,7 +1579,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f2f2f2',
   },
   estadoTexto: {
-    fontSize: 11,
+    fontSize: fs(11),
     fontWeight: '700',
   },
   estadoTextoProxima: {
@@ -1605,7 +1609,7 @@ const styles = StyleSheet.create({
     right: 12,
   },
   modalCloseText: {
-    fontSize: 24,
+    fontSize: fs(24),
     color: '#fff',
   },
   modalContent: {
@@ -1624,25 +1628,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalNombre: {
-    fontSize: 24,
+    fontSize: fs(24),
     fontWeight: 'bold',
     color: '#333',
     marginBottom: 4,
   },
   modalEspecie: {
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#5e5d62',
     marginBottom: 8,
   },
   modalMeta: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
   },
   modalFotosContainer: {
     padding: 16,
   },
   modalFotosTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: 'bold',
     color: '#570707',
     marginBottom: 12,
@@ -1657,7 +1661,7 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
   },
   modalEmptyText: {
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#999',
   },
   modalPhotoGrid: {
@@ -1677,7 +1681,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f2f2f2',
   },
   modalPhotoName: {
-    fontSize: 10,
+    fontSize: fs(10),
     color: '#555',
     paddingHorizontal: 6,
     paddingVertical: 4,

@@ -1,6 +1,8 @@
 // Pantalla de pacientes: lista las mascotas registradas, permite buscarlas, editarlas y eliminarlas.
 
 // Componentes de React Native que usa la pantalla.
+// Tamaño de letra y ancho máximo adaptados a la pantalla.
+import { fs, anchoContenido } from '@/constants/responsive';
 import { View, Text, TextInput, FlatList, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 // Importa React y los hooks de estado, efecto y memoria.
 import React, {useState, useEffect, useMemo} from 'react';
@@ -362,7 +364,7 @@ export default function Pacientes() {
       // Estilo de la lista.
       style={styles.container}
       // Márgenes del contenido según la pantalla.
-      contentContainerStyle={[styles.scrollContent, {
+      contentContainerStyle={[anchoContenido, styles.scrollContent, {
         paddingTop: insets.top + 70,
         paddingBottom: 80 + insets.bottom,
         paddingHorizontal: 20,
@@ -434,11 +436,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#5e5d62',
   },
   title: {
-    fontSize: 24,
+    fontSize: fs(24),
     fontWeight: 'bold',
     color: '#5e5d62',
   },
@@ -450,7 +452,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   formTitle: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: 'bold',
     color: '#570707',
     marginBottom: 10,
@@ -488,12 +490,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   pacienteNombre: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: 'bold',
     color: '#570707',
   },
   pacienteInfo: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#5e5d62',
     marginTop: 3,
   },
@@ -511,7 +513,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: '#999',
     marginTop: 30,
-    fontSize: 16,
+    fontSize: fs(16),
   },
   noResults: {
     textAlign: 'center',
@@ -521,6 +523,6 @@ const styles = StyleSheet.create({
   resultadosTexto: {
     color: '#5e5d62',
     marginBottom: 10,
-    fontSize: 13,
+    fontSize: fs(13),
   },
 });

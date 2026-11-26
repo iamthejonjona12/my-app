@@ -2,9 +2,11 @@
 // Al guardar crea la consulta y además registra/actualiza el paciente.
 
 // Componentes de React Native que usa la pantalla.
-import { View, Text, TextInput, ScrollView, StyleSheet, Alert, FlatList, TouchableOpacity, Modal } from 'react-native';
+// Tamaño de letra y ancho máximo adaptados a la pantalla.
+import { fs, anchoContenido } from '@/constants/responsive';
+import { View, Text, TextInput, ScrollView, StyleSheet, Alert, TouchableOpacity, Modal, ActivityIndicator } from 'react-native';
 // Importa React y los hooks de estado, efecto y memoria.
-import React, {useState, useEffect, useMemo} from 'react';
+import React, {useState, useEffect, useMemo, useRef} from 'react';
 // Botón de react-native-paper.
 import { Button } from 'react-native-paper';
 // Hook para navegar entre pantallas.
@@ -25,6 +27,12 @@ import { useAuth } from '../../context/auth-context';
 import { queuedPush, queuedSet } from '../../lib/offline-queue';
 // Mapa Leaflet para elegir la dirección tocando un punto.
 import LeafletMapPicker from '../../components/leaflet-map-picker';
+// Búsqueda de direcciones con sugerencias.
+import { buscarDirecciones, type SugerenciaDireccion } from '../../lib/leaflet-map-html';
+// Campo con sugerencias mientras se escribe (estilo VS Code).
+import AutocompleteInput, { type Sugerencia } from '../../components/autocomplete-input';
+// Catálogo de especies y razas.
+import { ESPECIES, razasDeEspecie } from '../../constants/razas';
 
 // Datos de una consulta (ficha clínica).
 interface ConsultaData {
@@ -94,8 +102,6 @@ export default function Consulta() {
   const [pacientes, setPacientes] = useState<PacienteAuto[]>([]);
   // Lista de reservas.
   const [reservas, setReservas] = useState<ReservaAuto[]>([]);
-  // Si la ventana de autocompletar está abierta.
-  const [modalAutocompletar, setModalAutocompletar] = useState(false);
   // true mientras se cargan los datos.
   const [cargando, setCargando] = useState(true);
   // Si el calendario está abierto.
@@ -106,6 +112,63 @@ export default function Consulta() {
   const [anoCalendario, setAnoCalendario] = useState(new Date().getFullYear());
   // Se desactiva el scroll mientras el dedo está sobre el mapa.
   const [scrollActivo, setScrollActivo] = useState(true);
+  // Sugerencias de dirección mientras se escribe.
+  const [sugerencias, setSugerencias] = useState<SugerenciaDireccion[]>([]);
+  // true mientras se buscan direcciones.
+  const [buscandoDireccion, setBuscandoDireccion] = useState(false);
+  // Punto al que debe moverse el mapa (al elegir una sugerencia).
+  const [ubicacionMapa, setUbicacionMapa] = useState<{ lat: number; lng: number } | null>(null);
+  // Temporizador y petición en curso de la búsqueda de direcciones.
+  const temporizadorBusqueda = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peticionBusqueda = useRef<AbortController | null>(null);
+
+  // Cancela la búsqueda pendiente al salir de la pantalla.
+  useEffect(() => () => {
+    if (temporizadorBusqueda.current) clearTimeout(temporizadorBusqueda.current);
+    peticionBusqueda.current?.abort();
+  }, []);
+
+  // Al escribir la dirección: guarda el texto y busca sugerencias (espera 450 ms sin teclear).
+  const escribirDireccion = (texto: string) => {
+    setFormData((prev) => ({ ...prev, direccion: texto }));
+    if (temporizadorBusqueda.current) clearTimeout(temporizadorBusqueda.current);
+    peticionBusqueda.current?.abort();
+    if (texto.trim().length < 3) {
+      setSugerencias([]);
+      setBuscandoDireccion(false);
+      return;
+    }
+    setBuscandoDireccion(true);
+    temporizadorBusqueda.current = setTimeout(async () => {
+      const control = new AbortController();
+      peticionBusqueda.current = control;
+      try {
+        const lista = await buscarDirecciones(texto, control.signal);
+        if (!control.signal.aborted) setSugerencias(lista);
+      } catch {
+        // Búsqueda cancelada o sin conexión: no se muestran sugerencias.
+      } finally {
+        if (!control.signal.aborted) setBuscandoDireccion(false);
+      }
+    }, 450);
+  };
+
+  // Al elegir una sugerencia: la escribe en el campo y mueve el mapa a ese punto.
+  const elegirSugerencia = (s: SugerenciaDireccion) => {
+    const texto = s.detalle ? `${s.titulo}, ${s.detalle}` : s.titulo;
+    setFormData((prev) => ({ ...prev, direccion: texto }));
+    setUbicacionMapa({ lat: s.lat, lng: s.lng });
+    setSugerencias([]);
+  };
+
+  // Al elegir especie: si la raza no corresponde a la nueva especie, la borra.
+  const elegirEspecie = (especie: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      especie,
+      raza: prev.raza && !razasDeEspecie(especie).includes(prev.raza) ? '' : prev.raza,
+    }));
+  };
 
   // Escucha en tiempo real los pacientes y reservas de la cuenta.
   useEffect(() => {
@@ -171,12 +234,6 @@ export default function Consulta() {
     setFormData({ ...formData, [field]: value });
   };
 
-  // Abre la ventana para elegir un paciente.
-  const abrirAutocompletar = () => {
-    // Abre la ventana de autocompletar.
-    setModalAutocompletar(true);
-  };
-
   // Lista para autocompletar: une pacientes registrados y mascotas de reservas, sin repetir.
   const pacientesDisponibles = useMemo(() => {
     // Mapa nombre -> paciente, para no repetir.
@@ -218,20 +275,57 @@ export default function Consulta() {
   // Rellena el formulario con los datos del paciente elegido.
   const seleccionarPaciente = (paciente: PacienteAuto) => {
     // Copia el formulario y reemplaza los datos de la mascota.
-    setFormData({
-      ...formData,
+    setFormData((prev) => ({
+      ...prev,
       nombreMascota: paciente.nombre,
-      especie: paciente.especie,
-      raza: paciente.raza,
-      color: paciente.color,
+      especie: paciente.especie || prev.especie,
+      raza: paciente.raza || prev.raza,
+      color: paciente.color || prev.color,
       // La edad solo se pone si es mayor que 0.
-      edad: paciente.edad > 0 ? String(paciente.edad) : '',
+      edad: paciente.edad > 0 ? String(paciente.edad) : prev.edad,
       // Si el paciente no tiene dueño, conserva el que ya estaba escrito.
-      nombreDueno: paciente.dueno || formData.nombreDueno,
-    });
-    // Cierra la ventana.
-    setModalAutocompletar(false);
+      nombreDueno: paciente.dueno || prev.nombreDueno,
+    }));
   };
+
+  // Sugerencias para el nombre de la mascota (pacientes y reservas).
+  const sugerenciasMascota = useMemo<Sugerencia<PacienteAuto>[]>(
+    () =>
+      pacientesDisponibles.map((p) => ({
+        clave: p.id,
+        etiqueta: p.nombre,
+        icono: '🐾',
+        detalle: [p.especie, p.raza, p.dueno ? `Dueño: ${p.dueno}` : ''].filter(Boolean).join(' · ') || undefined,
+        dato: p,
+      })),
+    [pacientesDisponibles]
+  );
+
+  // Sugerencias de especie.
+  const sugerenciasEspecie = useMemo<Sugerencia[]>(
+    () => ESPECIES.map((e) => ({ clave: e, etiqueta: e, icono: '◆' })),
+    []
+  );
+
+  // Sugerencias de raza según la especie escrita.
+  const sugerenciasRaza = useMemo<Sugerencia[]>(
+    () => razasDeEspecie(formData.especie).map((r) => ({ clave: r, etiqueta: r, icono: '◇' })),
+    [formData.especie]
+  );
+
+  // Sugerencias de dueño (de pacientes y reservas, sin repetir).
+  const sugerenciasDueno = useMemo<Sugerencia[]>(() => {
+    const nombres = new Map<string, string>();
+    pacientesDisponibles.forEach((p) => {
+      const n = (p.dueno || '').trim();
+      if (n) nombres.set(n.toLowerCase(), n);
+    });
+    reservas.forEach((r) => {
+      const n = (r.dueño || '').trim();
+      if (n) nombres.set(n.toLowerCase(), n);
+    });
+    return Array.from(nombres.values()).map((n) => ({ clave: n, etiqueta: n, icono: '👤' }));
+  }, [pacientesDisponibles, reservas]);
 
   // Muestra u oculta el calendario.
   const toggleCalendario = () => {
@@ -381,30 +475,6 @@ export default function Consulta() {
     }
   };
 
-  // Elemento de la lista de pacientes en la ventana de autocompletar.
-  const renderPacienteItem = ({ item }: { item: PacienteAuto }) => (
-    // Al tocar el paciente, lo selecciona.
-    <TouchableOpacity
-      style={styles.pacienteItem}
-      onPress={() => seleccionarPaciente(item)}
-    >
-      {/* Nombre del paciente. */}
-      <Text style={styles.pacienteItemNombre}>{item.nombre}</Text>
-      {/* Especie y raza (o un texto si no hay). */}
-      <Text style={styles.pacienteItemInfo}>
-        {[item.especie, item.raza].filter(Boolean).join(' - ') || 'Sin datos de especie/raza'}
-      </Text>
-      {/* Color y edad, solo si alguno existe. */}
-      {(item.color || item.edad > 0) && (
-        <Text style={styles.pacienteItemInfo}>
-          {item.color ? `Color: ${item.color}` : ''}{item.color && item.edad > 0 ? ' | ' : ''}{item.edad > 0 ? `Edad: ${item.edad} años` : ''}
-        </Text>
-      )}
-      {/* Dueño, solo si existe. */}
-      {item.dueno ? <Text style={styles.pacienteItemInfo}>Dueño: {item.dueno}</Text> : null}
-    </TouchableOpacity>
-  );
-
   // Mensaje mientras se cargan los datos.
   if (cargando) {
     return (
@@ -423,7 +493,7 @@ export default function Consulta() {
       {/* Contenido desplazable. */}
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, {
+        contentContainerStyle={[anchoContenido, styles.scrollContent, {
           paddingTop: insets.top + 70,
           paddingBottom: 80 + insets.bottom,
         }]}
@@ -435,39 +505,39 @@ export default function Consulta() {
         {/* Título. */}
         <Text style={styles.title}>Consulta</Text>
 
-        {/* Nombre de la mascota con botón de autocompletar */}
-        {/* Fila con el campo y el botón. */}
-        <View style={styles.autocompleteRow}>
-          {/* Campo del nombre de la mascota. */}
-          <TextInput
-            style={styles.inputAutocomplete}
-            placeholder="Nombre de la mascota"
-            placeholderTextColor="#000000"
-            value={formData.nombreMascota}
-            onChangeText={(v) => updateField("nombreMascota", v)}
-          />
-          {/* Botón que abre la ventana de autocompletar. */}
-          <Button mode="contained" onPress={abrirAutocompletar} style={styles.botonAutocompletar}>
-            Autocompletar
-          </Button>
-        </View>
+        {/* Nombre de la mascota: al escribir sugiere pacientes y al elegir uno rellena sus datos. */}
+        <AutocompleteInput
+          style={styles.inputMascota}
+          placeholder="Nombre de la mascota"
+          placeholderTextColor="#000000"
+          value={formData.nombreMascota}
+          onChangeText={(v) => setFormData((prev) => ({ ...prev, nombreMascota: v }))}
+          sugerencias={sugerenciasMascota}
+          onAceptar={(s) => s.dato && seleccionarPaciente(s.dato)}
+        />
 
         {/* Datos de la mascota y del dueño */}
         {/* Campo de la especie. */}
-        <TextInput
+        <AutocompleteInput
           style={styles.input2}
           placeholder="Especie"
           placeholderTextColor="#050505"
           value={formData.especie}
-          onChangeText={(v) => updateField("especie", v)}
+          onChangeText={(v) => setFormData((prev) => ({ ...prev, especie: v }))}
+          sugerencias={sugerenciasEspecie}
+          onAceptar={(s) => elegirEspecie(s.etiqueta)}
+          mostrarAlEnfocar
         />
-        {/* Campo de la raza. */}
-        <TextInput
+        {/* Campo de la raza (sugiere las razas de la especie escrita). */}
+        <AutocompleteInput
           style={styles.input3}
           placeholder="Raza"
           placeholderTextColor="#000000"
           value={formData.raza}
-          onChangeText={(v) => updateField("raza", v)}
+          onChangeText={(v) => setFormData((prev) => ({ ...prev, raza: v }))}
+          sugerencias={sugerenciasRaza}
+          onAceptar={(s) => setFormData((prev) => ({ ...prev, raza: s.etiqueta }))}
+          mostrarAlEnfocar
         />
         {/* Campo del color. */}
         <TextInput
@@ -487,12 +557,14 @@ export default function Consulta() {
           keyboardType="numeric"
         />
         {/* Campo del nombre del dueño. */}
-        <TextInput
+        <AutocompleteInput
           style={styles.input6}
           placeholder="Nombre del dueño"
           placeholderTextColor="#000000"
           value={formData.nombreDueno}
-          onChangeText={(v) => updateField("nombreDueno", v)}
+          onChangeText={(v) => setFormData((prev) => ({ ...prev, nombreDueno: v }))}
+          sugerencias={sugerenciasDueno}
+          onAceptar={(s) => setFormData((prev) => ({ ...prev, nombreDueno: s.etiqueta }))}
         />
         {/* Campo del teléfono (teclado de teléfono). */}
         <TextInput
@@ -509,12 +581,34 @@ export default function Consulta() {
           placeholder="Dirección (calle, ciudad, país)"
           placeholderTextColor="#6b7280"
           value={formData.direccion}
-          onChangeText={(v) => updateField("direccion", v)}
+          onChangeText={escribirDireccion}
+          autoCorrect={false}
         />
+        {/* Sugerencias de dirección mientras se escribe. */}
+        {buscandoDireccion && (
+          <View style={styles.sugerenciasCargando}>
+            <ActivityIndicator size="small" color="#5B4FE9" />
+            <Text style={styles.sugerenciaDetalle}>Buscando direcciones…</Text>
+          </View>
+        )}
+        {!buscandoDireccion && sugerencias.length > 0 && (
+          <View style={styles.sugerencias}>
+            {sugerencias.map((s) => (
+              <TouchableOpacity key={s.id} style={styles.sugerencia} onPress={() => elegirSugerencia(s)}>
+                <Text style={styles.sugerenciaTitulo} numberOfLines={1}>📍 {s.titulo}</Text>
+                {s.detalle ? <Text style={styles.sugerenciaDetalle} numberOfLines={2}>{s.detalle}</Text> : null}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
         {/* Mapa: al tocar un punto, su dirección se escribe en el campo de arriba. */}
-        <Text style={styles.mapaAyuda}>Toca el mapa para elegir la dirección</Text>
+        <Text style={styles.mapaAyuda}>Escribe para buscar o toca el mapa para elegir la dirección</Text>
         <LeafletMapPicker
-          onSelect={(direccion) => setFormData((prev) => ({ ...prev, direccion }))}
+          ubicacion={ubicacionMapa}
+          onSelect={(direccion) => {
+            setSugerencias([]);
+            setFormData((prev) => ({ ...prev, direccion }));
+          }}
           onInteractionStart={() => setScrollActivo(false)}
           onInteractionEnd={() => setScrollActivo(true)}
         />
@@ -649,42 +743,6 @@ export default function Consulta() {
           </View>
         </View>
       </Modal>
-      {/* Ventana para elegir un paciente (autocompletar) */}
-      {/* Ventana que ocupa toda la pantalla. */}
-      <Modal
-        // Visible si modalAutocompletar es true.
-        visible={modalAutocompletar}
-        animationType="slide"
-        transparent={false}
-        // Al presionar "atrás" en Android, la cierra.
-        onRequestClose={() => setModalAutocompletar(false)}
-      >
-        {/* Contenido de la ventana. */}
-        <View style={styles.modalContainer}>
-          {/* Encabezado con título y botón de cerrar. */}
-          <View style={styles.modalHeader}>
-            {/* Título. */}
-            <Text style={styles.modalTitle}>Seleccionar Paciente</Text>
-            {/* Botón que cierra la ventana. */}
-            <Button mode="contained" onPress={() => setModalAutocompletar(false)} style={styles.modalClose}>
-              Cerrar
-            </Button>
-          </View>
-          {/* Si no hay pacientes muestra un aviso; si hay, muestra la lista. */}
-          {pacientesDisponibles.length === 0 ? (
-            // Aviso de lista vacía.
-            <Text style={styles.modalEmpty}>No hay pacientes registrados. Crea uno primero.</Text>
-          ) : (
-            // Lista de pacientes para elegir.
-            <FlatList
-              data={pacientesDisponibles}
-              keyExtractor={(item) => item.id}
-              renderItem={renderPacienteItem}
-              style={styles.modalList}
-            />
-          )}
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -701,7 +759,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#5e5d62',
   },
   scrollView: {
@@ -711,17 +769,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   title: {
-    fontSize: 24,
+    fontSize: fs(24),
     fontWeight: 'bold',
     color: '#5e5d62',
     marginBottom: 20,
     alignSelf: 'flex-start',
-  },
-  autocompleteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 10,
   },
   input1: {
     width: '100%',
@@ -733,8 +785,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     color: '#111827',
   },
-  inputAutocomplete: {
-    flex: 1,
+  inputMascota: {
+    width: '100%',
     borderWidth: 2,
     borderColor: '#bd1849',
     borderRadius: 10,
@@ -742,10 +794,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     backgroundColor: '#fff',
     color: '#111827',
-  },
-  botonAutocompletar: {
-    backgroundColor: '#0dd9ef',
-    paddingHorizontal: 15,
   },
   input2: {
     width: '100%',
@@ -817,9 +865,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     color: '#111827',
   },
+  sugerencias: {
+    width: '100%',
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+    borderRadius: 8,
+    backgroundColor: '#fff',
+    overflow: 'hidden',
+  },
+  sugerencia: { paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  sugerenciaTitulo: { fontSize: fs(15), fontWeight: '600', color: '#111827' },
+  sugerenciaDetalle: { fontSize: fs(12), color: '#6b7280', marginTop: 2 },
+  sugerenciasCargando: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   mapaAyuda: {
     marginTop: 6,
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#374151',
   },
   input9: {
@@ -901,7 +962,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   modalTitle: {
-    fontSize: 22,
+    fontSize: fs(22),
     fontWeight: 'bold',
     color: '#5e5d62',
   },
@@ -910,13 +971,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
   },
   modalLoading: {
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#5e5d62',
     textAlign: 'center',
     marginTop: 20,
   },
   modalEmpty: {
-    fontSize: 16,
+    fontSize: fs(16),
     color: '#999',
     textAlign: 'center',
     marginTop: 20,
@@ -932,12 +993,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   pacienteItemNombre: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: 'bold',
     color: '#570707',
   },
   pacienteItemInfo: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#5e5d62',
     marginTop: 3,
   },
@@ -952,7 +1013,7 @@ const styles = StyleSheet.create({
   botonFechaText: {
     color: '#e7890f',
     fontWeight: '700',
-    fontSize: 15,
+    fontSize: fs(15),
   },
   calendarioOverlay: {
     flex: 1,
@@ -979,11 +1040,11 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   calendarioBtnText: {
-    fontSize: 22,
+    fontSize: fs(22),
     color: '#570707',
   },
   calendarioMes: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: 'bold',
     color: '#111827',
   },
@@ -993,11 +1054,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   calendarioDiaSemana: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '700',
     color: '#6b7280',
     textAlign: 'center',
-    width: 32,
+    width: '13.5%',
   },
   calendarioGrid: {
     flexDirection: 'row',
@@ -1006,21 +1067,21 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   calendarioDia: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: '13.5%',
+    aspectRatio: 1,
+    borderRadius: 999,
     backgroundColor: '#f3f4f6',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
   },
   calendarioDiaVacio: {
-    width: 36,
-    height: 36,
+    width: '13.5%',
+    aspectRatio: 1,
     marginBottom: 6,
   },
   calendarioDiaTexto: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#111827',
   },
   calendarioCerrar: {
@@ -1032,6 +1093,6 @@ const styles = StyleSheet.create({
   calendarioCerrarText: {
     color: '#fff',
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: fs(14),
   },
 });

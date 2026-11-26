@@ -1,6 +1,8 @@
 // Pantalla de inicio de sesión: correo y contraseña, Google y Apple (solo iOS).
 
 // Importa React y los hooks de efecto y estado.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import React, { useEffect, useState } from "react";
 // Componentes de React Native que usa la pantalla.
 import {
@@ -458,13 +460,13 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   marca: {
-    fontSize: 34,
+    fontSize: fs(34),
     fontWeight: "800",
     color: "#ffffff",
     letterSpacing: 0.5,
   },
   lema: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: "rgba(255,255,255,0.75)",
     marginTop: 4,
     letterSpacing: 0.3,
@@ -480,19 +482,19 @@ const styles = StyleSheet.create({
     elevation: 14,
   },
   title: {
-    fontSize: 26,
+    fontSize: fs(26),
     fontWeight: "800",
     color: "#1f2937",
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: fs(15),
     color: "#6b7280",
     marginBottom: 24,
   },
   label: {
     marginBottom: 8,
-    fontSize: 13,
+    fontSize: fs(13),
     color: "#4b5563",
     fontWeight: "700",
     letterSpacing: 0.2,
@@ -514,7 +516,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 16,
+    fontSize: fs(16),
     color: "#111827",
     paddingVertical: 0,
     paddingHorizontal: 0,
@@ -539,7 +541,7 @@ const styles = StyleSheet.create({
   olvidaste: {
     color: MARCA.rosa,
     fontWeight: "700",
-    fontSize: 13,
+    fontSize: fs(13),
   },
   button: {
     flexDirection: "row",
@@ -561,7 +563,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "#ffffff",
-    fontSize: 17,
+    fontSize: fs(17),
     fontWeight: "700",
     letterSpacing: 0.3,
   },
@@ -579,7 +581,7 @@ const styles = StyleSheet.create({
   },
   dividerText: {
     color: "#9aa0a6",
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: "600",
   },
   googleButton: {
@@ -595,7 +597,7 @@ const styles = StyleSheet.create({
   },
   googleButtonText: {
     color: "#1f2937",
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: "700",
   },
   appleButtonWrap: {
@@ -615,11 +617,11 @@ const styles = StyleSheet.create({
   },
   registroTexto: {
     color: "#6b7280",
-    fontSize: 14,
+    fontSize: fs(14),
   },
   registroEnlace: {
     color: MARCA.granate,
     fontWeight: "800",
-    fontSize: 14,
+    fontSize: fs(14),
   },
 });

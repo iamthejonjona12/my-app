@@ -2,6 +2,8 @@
 // Estilo elegante: encabezado oscuro con brillos, hoja blanca que sube desde
 // abajo, títulos con letra serif y animación suave al entrar.
 
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
@@ -459,12 +461,12 @@ const styles = StyleSheet.create({
   },
   logo: {
     fontFamily: SERIF,
-    fontSize: 22,
+    fontSize: fs(22),
     fontWeight: "700",
     color: "#FFFFFF",
   },
   kicker: {
-    fontSize: 11,
+    fontSize: fs(11),
     fontWeight: "700",
     letterSpacing: 2.5,
     color: C.acento,
@@ -472,14 +474,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: SERIF,
-    fontSize: 34,
+    fontSize: fs(34),
     fontWeight: "600",
     color: "#FFFFFF",
     letterSpacing: -0.5,
   },
   subtitle: {
     marginTop: 8,
-    fontSize: 15,
+    fontSize: fs(15),
     color: "rgba(255,255,255,0.62)",
   },
 
@@ -512,7 +514,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   etiqueta: {
-    fontSize: 12.5,
+    fontSize: fs(12.5),
     fontWeight: "600",
     color: C.textoSecundario,
     marginBottom: 7,
@@ -529,7 +531,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 15.5,
+    fontSize: fs(15.5),
     color: C.texto,
     paddingVertical: 0,
   },
@@ -541,7 +543,7 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   errorTexto: {
-    fontSize: 12.5,
+    fontSize: fs(12.5),
     color: C.error,
     fontWeight: "500",
   },
@@ -566,7 +568,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   medidorTexto: {
-    fontSize: 11.5,
+    fontSize: fs(11.5),
     fontWeight: "600",
     minWidth: 70,
     textAlign: "right",
@@ -593,7 +595,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: fs(16),
     fontWeight: "700",
     letterSpacing: 0.3,
   },
@@ -614,7 +616,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#CBD2DE",
   },
   dividerText: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: C.textoTenue,
   },
 
@@ -631,7 +633,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.superficie,
   },
   googleButtonText: {
-    fontSize: 15,
+    fontSize: fs(15),
     fontWeight: "600",
     color: C.texto,
   },
@@ -645,18 +647,18 @@ const styles = StyleSheet.create({
     marginTop: 26,
   },
   footerText: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: C.textoSecundario,
   },
   footerLink: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: "700",
     color: C.primario,
   },
   legal: {
     marginTop: 14,
-    fontSize: 11.5,
-    lineHeight: 17,
+    fontSize: fs(11.5),
+    lineHeight: fs(17),
     color: C.textoTenue,
     textAlign: "center",
     paddingHorizontal: 12,

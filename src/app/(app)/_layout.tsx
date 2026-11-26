@@ -1,6 +1,8 @@
 // Layout de la zona privada: menú lateral (Drawer) con todas las pantallas de la app.
 
 // Iconos de Ionicons.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import { Ionicons } from '@expo/vector-icons';
 // PaperProvider: tema de react-native-paper. Appbar: barra superior.
 import { PaperProvider, Appbar } from 'react-native-paper';
@@ -12,8 +14,10 @@ import { useLocalNotifications, scheduleLocalNotification } from '@/hooks/useNot
 import { useAuth } from '@/context/auth-context';
 // Hook para navegar entre pantallas.
 import { useRouter } from 'expo-router';
-// Contenedor básico.
-import { View } from 'react-native';
+// Contenedor básico y estilos.
+import { StyleSheet, View } from 'react-native';
+// Imagen optimizada de Expo (imagen de fondo).
+import { Image } from 'expo-image';
 // Barra de estado de conexión.
 import { SyncStatusBanner } from '@/components/sync-status-banner';
 // Transiciones de pantalla estilo PowerPoint.
@@ -21,7 +25,7 @@ import { SlideTransition, type EfectoTransicion } from '@/components/slide-trans
 // Menú lateral con diseño propio y colores de la marca.
 import { AppDrawerContent, MARCA } from '@/components/app-drawer-content';
 // Color de fondo elegido por el usuario.
-import { FondoProvider, useFondo } from '@/context/background-context';
+import { FondoProvider, OPACIDAD_VELO, useFondo } from '@/context/background-context';
 // Ventana para elegir el color de fondo.
 import { BackgroundColorPicker } from '@/components/background-color-picker';
 // Hook de estado.
@@ -51,8 +55,8 @@ export default function AppLayout() {
 
 // Componente que define el menú lateral y la barra superior.
 function AppDrawer() {
-  // Color de fondo actual de las pantallas.
-  const { colorFondo } = useFondo();
+  // Fondo actual de las pantallas: color, imagen, velo y desenfoque.
+  const { colorFondo, imagenFondo, velo, desenfoque } = useFondo();
   // Si la ventana de colores está abierta.
   const [selectorVisible, setSelectorVisible] = useState(false);
   // Configura las notificaciones al entrar a la app.
@@ -71,6 +75,23 @@ function AppDrawer() {
         // El color de fondo va detrás y queda fijo; solo el contenido hace la transición.
         screenLayout={({ route, navigation, children }) => (
           <View style={{ flex: 1, backgroundColor: colorFondo }}>
+            {/* Imagen de fondo elegida por el usuario, fija detrás del contenido. */}
+            {imagenFondo ? (
+              <>
+                <Image
+                  source={{ uri: imagenFondo }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  blurRadius={desenfoque ? 14 : 0}
+                  transition={250}
+                />
+                {/* Velo blanco para que el texto se lea bien sobre la imagen. */}
+                <View
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${OPACIDAD_VELO[velo]})` }]}
+                />
+              </>
+            ) : null}
             <SlideTransition efecto={EFECTOS[route.name] ?? 'desvanecer'} navigation={navigation}>
               {children}
             </SlideTransition>
@@ -103,7 +124,7 @@ function AppDrawer() {
                 <Appbar.Action
                   icon="palette-outline"
                   color="#fff"
-                  accessibilityLabel="Cambiar color de fondo"
+                  accessibilityLabel="Cambiar fondo de pantalla"
                   onPress={() => setSelectorVisible(true)}
                 />
                 {/* Botón que lleva al perfil. */}
@@ -132,7 +153,7 @@ function AppDrawer() {
           drawerInactiveTintColor: 'rgba(255,255,255,0.8)',
           // Forma y espaciado de cada opción.
           drawerItemStyle: { borderRadius: 14, marginHorizontal: 10, marginVertical: 2 },
-          drawerLabelStyle: { fontSize: 15, fontWeight: '600' },
+          drawerLabelStyle: { fontSize: fs(15), fontWeight: '600' },
           // Ancho y fondo del menú.
           drawerStyle: { backgroundColor: MARCA.granateOscuro, width: 290 },
           // Animación del menú: se desliza empujando la pantalla.

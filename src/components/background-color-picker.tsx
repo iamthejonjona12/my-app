@@ -1,14 +1,20 @@
-// Ventana para elegir el color de fondo de las pantallas: colores rápidos
-// (rojo, verde, azul...) y un campo para escribir cualquier color en hexadecimal.
+// Ventana para elegir el fondo de las pantallas: una imagen propia de la galería
+// (con velo y desenfoque), colores rápidos o cualquier color en hexadecimal.
 
 // React y el hook de estado.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import React, { useState } from 'react';
 // Componentes básicos de React Native.
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+// Imagen optimizada de Expo (vista previa del fondo).
+import { Image } from 'expo-image';
+// Selector de fotos de la galería.
+import * as ImagePicker from 'expo-image-picker';
 // Iconos de Ionicons.
 import { Ionicons } from '@expo/vector-icons';
 // Color de fondo actual y función para cambiarlo.
-import { FONDO_PREDETERMINADO, esColorValido, useFondo } from '@/context/background-context';
+import { FONDO_PREDETERMINADO, OPACIDAD_VELO, esColorValido, useFondo, type Velo } from '@/context/background-context';
 // Colores de la marca.
 import { MARCA } from '@/constants/brand';
 
@@ -42,9 +48,46 @@ interface Props {
 // Ventana con los colores.
 export function BackgroundColorPicker({ visible, onClose }: Props) {
   // Color actual y función para cambiarlo.
-  const { colorFondo, cambiarColorFondo } = useFondo();
+  const {
+    colorFondo,
+    cambiarColorFondo,
+    imagenFondo,
+    cambiarImagenFondo,
+    quitarImagenFondo,
+    velo,
+    cambiarVelo,
+    desenfoque,
+    cambiarDesenfoque,
+  } = useFondo();
   // Texto del campo de color personalizado.
   const [personalizado, setPersonalizado] = useState('');
+  // true mientras se copia la imagen elegida.
+  const [guardandoImagen, setGuardandoImagen] = useState(false);
+
+  // Abre la galería, deja recortar la imagen y la pone de fondo.
+  const elegirImagen = async () => {
+    try {
+      const permiso = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permiso.granted) {
+        Alert.alert('Permiso necesario', 'Permite el acceso a tus fotos para elegir una imagen de fondo.');
+        return;
+      }
+      const resultado = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [9, 16],
+        quality: 0.8,
+      });
+      if (resultado.canceled || !resultado.assets?.[0]?.uri) return;
+      setGuardandoImagen(true);
+      await cambiarImagenFondo(resultado.assets[0].uri);
+    } catch (error) {
+      console.error('Error al poner la imagen de fondo:', error);
+      Alert.alert('Error', 'No se pudo usar esa imagen como fondo. Prueba con otra.');
+    } finally {
+      setGuardandoImagen(false);
+    }
+  };
 
   // Normaliza lo escrito: agrega "#" si falta.
   const hex = personalizado.trim().startsWith('#') ? personalizado.trim() : `#${personalizado.trim()}`;
@@ -67,17 +110,97 @@ export function BackgroundColorPicker({ visible, onClose }: Props) {
           {/* Cabecera con título y botón de cerrar. */}
           <View style={styles.header}>
             <Ionicons name="color-palette" size={22} color={MARCA.granate} />
-            <Text style={styles.title}>Color de fondo</Text>
+            <Text style={styles.title}>Fondo de pantalla</Text>
             <Pressable onPress={onClose} hitSlop={10}>
               <Ionicons name="close" size={24} color="#6b7280" />
             </Pressable>
           </View>
 
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {/* ===== Imagen de fondo ===== */}
+          <Text style={styles.seccion}>Imagen de fondo</Text>
+          {imagenFondo ? (
+            <View>
+              {/* Vista previa con el velo y el desenfoque elegidos. */}
+              <View style={styles.vistaPrevia}>
+                <Image
+                  source={{ uri: imagenFondo }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  blurRadius={desenfoque ? 12 : 0}
+                />
+                <View
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(255,255,255,${OPACIDAD_VELO[velo]})` }]}
+                />
+                <View style={styles.vistaPreviaTarjeta}>
+                  <Text style={styles.vistaPreviaTitulo}>Así se verá</Text>
+                  <Text style={styles.vistaPreviaTexto}>Tus tarjetas y textos sobre la imagen</Text>
+                </View>
+              </View>
+              <View style={styles.botonesImagen}>
+                <Pressable onPress={elegirImagen} disabled={guardandoImagen} style={[styles.botonImagen, styles.botonCambiar]}>
+                  {guardandoImagen ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Ionicons name="image-outline" size={16} color="#fff" />
+                  )}
+                  <Text style={styles.botonCambiarTxt}>Cambiar imagen</Text>
+                </Pressable>
+                <Pressable onPress={quitarImagenFondo} style={[styles.botonImagen, styles.botonQuitar]}>
+                  <Ionicons name="trash-outline" size={16} color="#b91c1c" />
+                  <Text style={styles.botonQuitarTxt}>Quitar</Text>
+                </Pressable>
+              </View>
+
+              {/* Velo para que se lea el texto. */}
+              <Text style={styles.subetiqueta}>Velo (legibilidad)</Text>
+              <View style={styles.velos}>
+                {(['ninguno', 'suave', 'medio', 'fuerte'] as Velo[]).map((v) => (
+                  <Pressable key={v} onPress={() => cambiarVelo(v)} style={[styles.velo, velo === v && styles.veloActivo]}>
+                    <Text style={[styles.veloTxt, velo === v && styles.veloTxtActivo]}>
+                      {v === 'ninguno' ? 'Sin velo' : v.charAt(0).toUpperCase() + v.slice(1)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* Desenfoque. */}
+              <View style={styles.filaSwitch}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchTitulo}>Desenfocar imagen</Text>
+                  <Text style={styles.switchTexto}>Efecto vidrio: resalta el contenido</Text>
+                </View>
+                <Switch
+                  value={desenfoque}
+                  onValueChange={cambiarDesenfoque}
+                  trackColor={{ true: MARCA.turquesa, false: '#d1d5db' }}
+                  thumbColor="#fff"
+                />
+              </View>
+            </View>
+          ) : (
+            <Pressable onPress={elegirImagen} disabled={guardandoImagen} style={styles.subir}>
+              {guardandoImagen ? (
+                <ActivityIndicator color={MARCA.granate} />
+              ) : (
+                <View style={styles.subirIcono}>
+                  <Ionicons name="images" size={22} color={MARCA.granate} />
+                </View>
+              )}
+              <Text style={styles.subirTitulo}>Subir imagen de la galería</Text>
+              <Text style={styles.subirTexto}>Tu clínica, tu mascota o un paisaje: se verá detrás de todas las pantallas</Text>
+            </Pressable>
+          )}
+
+          {/* ===== Colores ===== */}
+          <Text style={styles.seccion}>Color de fondo</Text>
+
           {/* Cuadrícula de colores rápidos. */}
           <View style={styles.grid}>
             {COLORES.map(({ nombre, color }) => {
-              // Si este es el color elegido.
-              const activo = colorFondo.toLowerCase() === color.toLowerCase();
+              // Si este es el color elegido (solo cuando no hay imagen).
+              const activo = !imagenFondo && colorFondo.toLowerCase() === color.toLowerCase();
               return (
                 <Pressable
                   key={color}
@@ -122,6 +245,7 @@ export function BackgroundColorPicker({ visible, onClose }: Props) {
               <Text style={styles.aplicarTexto}>Aplicar</Text>
             </Pressable>
           </View>
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>
@@ -154,8 +278,87 @@ const styles = StyleSheet.create({
     padding: 20,
     width: '100%',
     maxWidth: 420,
+    maxHeight: '90%',
     alignSelf: 'center',
   },
+  seccion: {
+    fontSize: fs(12),
+    fontWeight: '800',
+    color: '#6b7280',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: 10,
+    marginTop: 4,
+  },
+  subir: {
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#e3b5bf',
+    backgroundColor: '#fdf6f7',
+    borderRadius: 18,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    marginBottom: 18,
+  },
+  subirIcono: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: '#fbe4e9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subirTitulo: { marginTop: 10, fontSize: fs(15), fontWeight: '800', color: MARCA.granate },
+  subirTexto: { marginTop: 4, fontSize: fs(12), color: '#6b7280', textAlign: 'center' },
+  vistaPrevia: {
+    height: 150,
+    borderRadius: 18,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#e5e7eb',
+  },
+  vistaPreviaTarjeta: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    boxShadow: '0px 6px 16px rgba(0,0,0,0.15)',
+  },
+  vistaPreviaTitulo: { fontSize: fs(14), fontWeight: '800', color: '#111827' },
+  vistaPreviaTexto: { fontSize: fs(11), color: '#6b7280', marginTop: 2 },
+  botonesImagen: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  botonImagen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  botonCambiar: { flex: 1, backgroundColor: MARCA.granate },
+  botonCambiarTxt: { color: '#fff', fontWeight: '700', fontSize: fs(13) },
+  botonQuitar: { paddingHorizontal: 16, backgroundColor: '#fee2e2' },
+  botonQuitarTxt: { color: '#b91c1c', fontWeight: '700', fontSize: fs(13) },
+  subetiqueta: { marginTop: 14, marginBottom: 8, fontSize: fs(13), fontWeight: '700', color: '#4b5563' },
+  velos: { flexDirection: 'row', gap: 6 },
+  velo: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#f3f4f6',
+    borderWidth: 1,
+    borderColor: '#f3f4f6',
+  },
+  veloActivo: { backgroundColor: '#fdf2f4', borderColor: MARCA.rosa },
+  veloTxt: { fontSize: fs(12), fontWeight: '600', color: '#4b5563' },
+  veloTxtActivo: { color: MARCA.rosa, fontWeight: '800' },
+  filaSwitch: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, marginBottom: 18 },
+  switchTitulo: { fontSize: fs(14), fontWeight: '700', color: '#1f2937' },
+  switchTexto: { fontSize: fs(12), color: '#6b7280', marginTop: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -164,7 +367,7 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 19,
+    fontSize: fs(19),
     fontWeight: '800',
     color: '#1f2937',
   },
@@ -192,13 +395,13 @@ const styles = StyleSheet.create({
   },
   swatchNombre: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#4b5563',
   },
   label: {
     marginTop: 20,
     marginBottom: 8,
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     color: '#4b5563',
   },
@@ -221,7 +424,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 15,
+    fontSize: fs(15),
     color: '#111827',
   },
   aplicar: {

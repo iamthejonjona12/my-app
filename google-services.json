@@ -15,6 +15,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "293933500070-ap17u8n2ebc99aedm1rfou1pf1jsid9r.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.iamthejonyjona12.myapp",
+            "certificate_hash": "05bb29caa5f495cca8e31d1b892e71a0b28e6ba2"
+          }
+        },
+        {
+          "client_id": "293933500070-c1djfth81det3iigf2q2p91cf9dq072t.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.iamthejonyjona12.myapp",
+            "certificate_hash": "a7388c9fc9e6a1793cc0003502afdb919394f344"
+          }
+        },
+        {
           "client_id": "293933500070-evqsbtgu81u8h2p4qut3svlb2eb7973l.apps.googleusercontent.com",
           "client_type": 3
         }

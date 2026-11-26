@@ -2,10 +2,11 @@
 // guardados en Supabase y permite subir, abrir y eliminar archivos.
 
 // Componentes de React Native que usa la pantalla.
+// Tamaño de letra y ancho máximo adaptados a la pantalla.
+import { fs, anchoContenido } from '@/constants/responsive';
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -15,7 +16,11 @@ import {
   Linking,
 } from 'react-native';
 // Importa React y los hooks para memorizar funciones, efectos y estado.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+// Campo con sugerencias mientras se escribe (estilo VS Code).
+import AutocompleteInput, { type Sugerencia } from '../../components/autocomplete-input';
+// Compara textos sin tildes ni mayúsculas.
+import { normalizarTexto } from '../../constants/razas';
 // Hook que da los márgenes seguros de la pantalla.
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // Componente de imagen optimizado de Expo.
@@ -42,6 +47,7 @@ import {
   eliminarArchivo as eliminarArchivoStorage,
   formatearTamano,
   listarArchivos,
+  nombreVisibleMascota,
   subirArchivo as subirArchivoStorage,
 } from '../../lib/multimedia-storage';
 
@@ -178,7 +184,7 @@ export default function Multimedia() {
       // Pone el archivo nuevo al inicio de la lista (sin duplicarlo).
       setArchivos((prev) => [nuevo, ...prev.filter((a) => a.path !== nuevo.path)]);
       // Avisa que se subió.
-      Alert.alert('�?xito', 'Archivo subido correctamente.');
+      Alert.alert('Éxito', 'Archivo subido correctamente.');
     } catch (error: any) {
       // Si falla, lo muestra en consola y avisa.
       console.error('Error al subir archivo:', error);
@@ -282,11 +288,56 @@ export default function Multimedia() {
     }
   };
 
+  // Texto escrito, normalizado (sin tildes ni mayúsculas) para filtrar.
+  const filtro = normalizarTexto(mascota);
+  // Archivos de la mascota escrita (todos si el campo está vacío).
+  const archivosFiltrados = filtro
+    ? archivos.filter((a) => normalizarTexto(a.mascota ?? '').includes(filtro))
+    : archivos;
+
   // Separa las imágenes de los demás documentos.
   // Archivos que son imágenes.
-  const imagenes = archivos.filter((a) => a.esImagen);
+  const imagenes = archivosFiltrados.filter((a) => a.esImagen);
   // Archivos que no son imágenes.
-  const documentos = archivos.filter((a) => !a.esImagen);
+  const documentos = archivosFiltrados.filter((a) => !a.esImagen);
+
+  // Sugerencias: primero las mascotas con fotos (con cuántas tienen), luego los demás pacientes.
+  const sugerenciasMascota = useMemo<Sugerencia[]>(() => {
+    const fotosPorMascota = new Map<string, { nombre: string; fotos: number; docs: number }>();
+    for (const a of archivos) {
+      const nombre = (a.mascota ?? '').trim();
+      if (!nombre || nombre === 'Sin asignar') continue;
+      const clave = normalizarTexto(nombre);
+      const actual = fotosPorMascota.get(clave) ?? { nombre, fotos: 0, docs: 0 };
+      if (a.esImagen) actual.fotos += 1;
+      else actual.docs += 1;
+      fotosPorMascota.set(clave, actual);
+    }
+    const conFotos = Array.from(fotosPorMascota.values())
+      .filter((m) => m.fotos > 0)
+      .sort((a, b) => b.fotos - a.fotos || a.nombre.localeCompare(b.nombre))
+      .map((m) => ({
+        clave: `foto-${m.nombre}`,
+        etiqueta: m.nombre,
+        icono: '📷',
+        detalle: `${m.fotos} foto${m.fotos === 1 ? '' : 's'}${m.docs ? ` · ${m.docs} documento${m.docs === 1 ? '' : 's'}` : ''}`,
+      }));
+    const yaIncluidas = new Set(conFotos.map((m) => normalizarTexto(m.etiqueta)));
+    // El nombre del paciente se limpia igual que la carpeta donde se guardan sus archivos.
+    const claveDe = (nombre: string) => normalizarTexto(nombreVisibleMascota(nombre));
+    const sinFotos = pacientes
+      .filter((p) => !yaIncluidas.has(claveDe(p.nombre)))
+      .map((p) => {
+        const docs = fotosPorMascota.get(claveDe(p.nombre))?.docs ?? 0;
+        return {
+          clave: `paciente-${p.id}`,
+          etiqueta: p.nombre,
+          icono: '🐾',
+          detalle: docs ? `Sin fotos · ${docs} documento${docs === 1 ? '' : 's'}` : 'Sin fotos aún',
+        };
+      });
+    return [...conFotos, ...sinFotos];
+  }, [archivos, pacientes]);
 
   // Interfaz de la pantalla.
   return (
@@ -294,7 +345,7 @@ export default function Multimedia() {
     <ScrollView
       style={styles.container}
       // Márgenes según la pantalla.
-      contentContainerStyle={[styles.content, {
+      contentContainerStyle={[anchoContenido, styles.content, {
         paddingTop: insets.top + 70,
         paddingBottom: 80 + insets.bottom,
       }]}
@@ -337,19 +388,34 @@ export default function Multimedia() {
         </>
       )}
 
-      {/* Nombre de la mascota a la que se asociará el archivo */}
+      {/* Nombre de la mascota: filtra las fotos y es la mascota a la que se suben los archivos */}
       {/* Etiqueta. */}
-      <Text style={styles.label}>Subir a mascota (opcional)</Text>
-      {/* Campo del nombre de la mascota. */}
-      <TextInput
+      <Text style={styles.label}>Buscar mascota (también se usa al subir)</Text>
+      {/* Campo con sugerencias: muestra primero las mascotas que tienen fotos. */}
+      <AutocompleteInput
         style={styles.input}
         placeholder="Escribe el nombre de la mascota"
+        placeholderTextColor="#4B5563"
         value={mascota}
-        // Actualiza el nombre al escribir.
+        // Actualiza el nombre al escribir (y con eso el filtro).
         onChangeText={setMascota}
+        sugerencias={sugerenciasMascota}
+        onAceptar={(s) => setMascota(s.etiqueta)}
+        mostrarAlEnfocar
         // Pone mayúscula al inicio de cada palabra.
         autoCapitalize="words"
       />
+      {/* Aviso del filtro activo con botón para quitarlo. */}
+      {filtro ? (
+        <View style={styles.filtroRow}>
+          <Text style={styles.filtroTexto} numberOfLines={1}>
+            Mostrando {archivosFiltrados.length} de {archivos.length} archivos de «{mascota.trim()}»
+          </Text>
+          <TouchableOpacity onPress={() => setMascota('')} hitSlop={8}>
+            <Text style={styles.filtroLimpiar}>Ver todo</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Botones para subir foto o documento */}
       {/* Fila con los dos botones. */}
@@ -408,6 +474,13 @@ export default function Multimedia() {
           <Text style={styles.emptyText}>No hay fotos de mascotas aún</Text>
           <Text style={styles.emptyHint}>Selecciona una mascota o sube su primera foto</Text>
         </View>
+      ) : filtro && archivosFiltrados.length === 0 ? (
+        // Caja cuando el filtro no encuentra nada.
+        <View style={styles.emptyContainer}>
+          <Ionicons name="search-outline" size={44} color="#9CA3AF" />
+          <Text style={styles.emptyText}>«{mascota.trim()}» no tiene fotos ni documentos</Text>
+          <Text style={styles.emptyHint}>Usa los botones de arriba para subir su primera foto</Text>
+        </View>
       ) : (
         <>
           {/* Cuadrícula de fotos */}
@@ -446,7 +519,7 @@ export default function Multimedia() {
                       >
                         {/* Nombre de la mascota. */}
                         <Text style={styles.cardMascota} numberOfLines={1}>
-                          �Y�� {archivo.mascota}
+                          🐾 {archivo.mascota}
                         </Text>
                       </TouchableOpacity>
                       {/* Nombre del archivo. */}
@@ -504,7 +577,7 @@ export default function Multimedia() {
                       <Text style={styles.docName} numberOfLines={1}>{archivo.name}</Text>
                       {/* Mascota y tamaño. */}
                       <Text style={styles.docMeta}>
-                        �Y�� {archivo.mascota} · {formatearTamano(archivo.size)}
+                        🐾 {archivo.mascota} · {formatearTamano(archivo.size)}
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -537,18 +610,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   title: {
-    fontSize: 24,
+    fontSize: fs(24),
     fontWeight: 'bold',
     color: '#5e5d62',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#888',
     marginBottom: 16,
   },
   label: {
-    fontSize: 13,
+    fontSize: fs(13),
     fontWeight: '700',
     color: '#4b5563',
     marginBottom: 6,
@@ -556,12 +629,21 @@ const styles = StyleSheet.create({
   input: {
     width: '100%',
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: '#9CA3AF',
     borderRadius: 10,
     padding: 10,
     backgroundColor: '#fff',
-    color: '#333',
+    color: '#111827',
   },
+  filtroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 8,
+  },
+  filtroTexto: { flex: 1, fontSize: fs(13), color: '#374151' },
+  filtroLimpiar: { fontSize: fs(13), fontWeight: '700', color: '#570707' },
   chipsRow: {
     gap: 8,
     paddingVertical: 10,
@@ -583,7 +665,7 @@ const styles = StyleSheet.create({
     borderColor: '#570707',
   },
   chipText: {
-    fontSize: 13,
+    fontSize: fs(13),
     color: '#5e5d62',
     fontWeight: '600',
   },
@@ -605,6 +687,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0dd9ef',
     paddingVertical: 12,
     borderRadius: 10,
+    paddingHorizontal: 8,
   },
   actionButtonSecondary: {
     backgroundColor: '#570707',
@@ -615,7 +698,9 @@ const styles = StyleSheet.create({
   actionText: {
     color: '#fff',
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: fs(14),
+    flexShrink: 1,
+    textAlign: 'center',
   },
   uploadingRow: {
     flexDirection: 'row',
@@ -625,7 +710,7 @@ const styles = StyleSheet.create({
   },
   uploadingText: {
     color: '#5e5d62',
-    fontSize: 14,
+    fontSize: fs(14),
   },
   filterChip: {
     paddingHorizontal: 12,
@@ -637,7 +722,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0dd9ef',
   },
   filterChipText: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#4f46e5',
     fontWeight: '600',
   },
@@ -650,18 +735,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyText: {
-    fontSize: 18,
+    fontSize: fs(18),
     color: '#999',
     textAlign: 'center',
   },
   emptyHint: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#bbb',
     textAlign: 'center',
     marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: fs(17),
     fontWeight: 'bold',
     color: '#570707',
     marginTop: 14,
@@ -693,17 +778,17 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   cardMascota: {
-    fontSize: 12,
+    fontSize: fs(12),
     fontWeight: '700',
     color: '#570707',
   },
   cardName: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#333',
     marginTop: 2,
   },
   cardMeta: {
-    fontSize: 11,
+    fontSize: fs(11),
     color: '#999',
     marginTop: 2,
   },
@@ -735,12 +820,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   docName: {
-    fontSize: 14,
+    fontSize: fs(14),
     fontWeight: '600',
     color: '#333',
   },
   docMeta: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#999',
     marginTop: 2,
   },

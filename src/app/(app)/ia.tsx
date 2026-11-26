@@ -2,6 +2,8 @@
 // Los mensajes se guardan en Firebase para conservar el historial de cada cuenta.
 
 // Componentes de React Native que usa la pantalla.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import { View, Text, TextInput, FlatList, StyleSheet, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 // Importa React y los hooks de estado, efecto y memorizar funciones.
 import React, { useState, useEffect, useCallback } from 'react';
@@ -367,7 +369,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 10,
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#5e5d62',
   },
   content: {
@@ -375,13 +377,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   title: {
-    fontSize: 24,
+    fontSize: fs(24),
     fontWeight: 'bold',
     color: '#5e5d62',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 12,
+    fontSize: fs(12),
     color: '#888',
     marginBottom: 15,
   },
@@ -405,7 +407,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#d1e7bb',
   },
   mensajeTexto: {
-    fontSize: 14,
+    fontSize: fs(14),
   },
   inputRow: {
     flexDirection: 'row',

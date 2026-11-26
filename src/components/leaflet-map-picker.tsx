@@ -1,5 +1,7 @@
 // Mapa Leaflet (Android/iOS) dentro de un WebView. Al tocar un punto devuelve la dirección.
-import React, { useMemo, useState } from 'react';
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { crearHtmlLeaflet, obtenerDireccion } from '../lib/leaflet-map-html';
@@ -11,15 +13,26 @@ export type LeafletMapPickerProps = {
   onInteractionStart?: () => void;
   onInteractionEnd?: () => void;
   height?: number;
+  // Si cambia, el mapa se mueve a ese punto y pone el marcador.
+  ubicacion?: { lat: number; lng: number } | null;
 };
 
-export default function LeafletMapPicker({ onSelect, onInteractionStart, onInteractionEnd, height = 260 }: LeafletMapPickerProps) {
+export default function LeafletMapPicker({ onSelect, onInteractionStart, onInteractionEnd, height = 260, ubicacion }: LeafletMapPickerProps) {
   const html = useMemo(() => crearHtmlLeaflet(), []);
   const [buscando, setBuscando] = useState(false);
+  const [listo, setListo] = useState(false);
+  const webviewRef = useRef<WebView>(null);
+
+  // Mueve el mapa cuando llega una ubicación nueva (y el mapa ya cargó).
+  useEffect(() => {
+    if (!listo || !ubicacion) return;
+    webviewRef.current?.injectJavaScript(`window.irA && window.irA(${ubicacion.lat}, ${ubicacion.lng}); true;`);
+  }, [listo, ubicacion]);
 
   const alMensaje = async (e: WebViewMessageEvent) => {
     let data: any;
     try { data = JSON.parse(e.nativeEvent.data); } catch { return; }
+    if (data?.type === 'ready') { setListo(true); return; }
     if (data?.type !== 'select') return;
     setBuscando(true);
     try {
@@ -38,6 +51,7 @@ export default function LeafletMapPicker({ onSelect, onInteractionStart, onInter
       onTouchCancel={onInteractionEnd}
     >
       <WebView
+        ref={webviewRef}
         originWhitelist={['*']}
         source={{ html, baseUrl: 'https://localhost/' }}
         onMessage={alMensaje}
@@ -81,5 +95,5 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 16,
   },
-  cargandoTexto: { color: '#fff', fontSize: 13 },
+  cargandoTexto: { color: '#fff', fontSize: fs(13) },
 });

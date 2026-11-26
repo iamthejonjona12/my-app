@@ -87,3 +87,5 @@ const images = path.join(__dirname, '..', 'assets', 'images');
 fs.writeFileSync(path.join(images, 'icon.png'), makePng(cream));
 // Guarda android-icon-foreground.png con fondo transparente.
 fs.writeFileSync(path.join(images, 'android-icon-foreground.png'), makePng([0, 0, 0, 0]));
+// Guarda splash-icon.png (pantalla de inicio) con la misma huella sobre fondo transparente.
+fs.writeFileSync(path.join(images, 'splash-icon.png'), makePng([0, 0, 0, 0]));

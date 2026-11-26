@@ -2,7 +2,11 @@
 // Incluye un calendario propio para elegir la fecha y un autocompletado de pacientes.
 
 // Componentes de React Native que usa la pantalla.
-import { View, Text, TextInput, ScrollView, StyleSheet, Alert, FlatList, TouchableOpacity, Modal } from 'react-native';
+// Tamaño de letra y ancho máximo adaptados a la pantalla.
+import { fs, anchoContenido } from '@/constants/responsive';
+import { View, Text, TextInput, ScrollView, StyleSheet, Alert, TouchableOpacity, Modal } from 'react-native';
+// Campo con sugerencias mientras se escribe (estilo VS Code).
+import AutocompleteInput, { type Sugerencia } from '../../components/autocomplete-input';
 // Importa React y los hooks de estado, efecto y memoria.
 import React, {useState, useEffect, useMemo} from 'react';
 // Botón y elementos de lista de react-native-paper.
@@ -74,8 +78,6 @@ export default function Reservas() {
   const [cargando, setCargando] = useState(true);
   // Lista de pacientes.
   const [pacientes, setPacientes] = useState<PacienteReserva[]>([]);
-  // Si la ventana de autocompletar está abierta.
-  const [modalAutocompletar, setModalAutocompletar] = useState(false);
   // Márgenes seguros de la pantalla.
   const insets = useSafeAreaInsets();
   // Usuario con sesión.
@@ -190,12 +192,6 @@ export default function Reservas() {
     };
   }, [cuenta]);
 
-  // Abre la ventana para elegir un paciente.
-  const abrirAutocompletar = () => {
-    // Abre la ventana de autocompletar.
-    setModalAutocompletar(true);
-  };
-
   // Lista de pacientes para autocompletar: une los pacientes registrados
   // y las mascotas de reservas anteriores, sin repetir nombres.
   const pacientesDisponibles = useMemo(() => {
@@ -241,9 +237,30 @@ export default function Reservas() {
     setNombreMascota(paciente.nombre);
     // Si tiene dueño, pone también el dueño.
     if (paciente.dueno) setNombreDueno(paciente.dueno);
-    // Cierra la ventana.
-    setModalAutocompletar(false);
   };
+
+  // Sugerencias para el nombre de la mascota (pacientes y reservas).
+  const sugerenciasMascota = useMemo<Sugerencia<PacienteReserva>[]>(
+    () =>
+      pacientesDisponibles.map((p) => ({
+        clave: p.id,
+        etiqueta: p.nombre,
+        icono: '🐾',
+        detalle: [p.especie, p.raza, p.dueno ? `Dueño: ${p.dueno}` : ''].filter(Boolean).join(' · ') || undefined,
+        dato: p,
+      })),
+    [pacientesDisponibles]
+  );
+
+  // Sugerencias de dueño (de pacientes y reservas, sin repetir).
+  const sugerenciasDueno = useMemo<Sugerencia[]>(() => {
+    const nombres = new Map<string, string>();
+    pacientesDisponibles.forEach((p) => {
+      const n = (p.dueno || '').trim();
+      if (n && n !== 'No especificado') nombres.set(n.toLowerCase(), n);
+    });
+    return Array.from(nombres.values()).map((n) => ({ clave: n, etiqueta: n, icono: '👤' }));
+  }, [pacientesDisponibles]);
 
   // Valida y guarda la reserva (sin conexión queda pendiente) y muestra una notificación.
   const crearReserva = async () => {
@@ -273,7 +290,6 @@ export default function Reservas() {
       setFecha("");
       setHora("");
       setServicio("");
-      setModalAutocompletar(false);
 
       // Muestra una notificación a los 5 segundos (distinta si quedó sin conexión).
       await scheduleLocalNotification(
@@ -302,27 +318,6 @@ export default function Reservas() {
     }
   };
 
-  // Elemento de la lista de pacientes en la ventana de autocompletar.
-  const renderPacienteItem = ({ item }: { item: PacienteReserva }) => (
-    // Al tocar el paciente, lo selecciona.
-    <TouchableOpacity style={styles.pacienteItem} onPress={() => seleccionarPaciente(item)}>
-      {/* Nombre del paciente. */}
-      <Text style={styles.pacienteItemNombre}>�Y�� {item.nombre}</Text>
-      {/* Especie y raza (o un texto si no hay). */}
-      <Text style={styles.pacienteItemInfo}>
-        {[item.especie, item.raza].filter(Boolean).join(' - ') || 'Sin datos de especie/raza'}
-      </Text>
-      {/* Color y edad, solo si alguno existe. */}
-      {(item.color || item.edad > 0) && (
-        <Text style={styles.pacienteItemInfo}>
-          {item.color ? `Color: ${item.color}` : ''}{item.color && item.edad > 0 ? ' | ' : ''}{item.edad > 0 ? `Edad: ${item.edad} años` : ''}
-        </Text>
-      )}
-      {/* Dueño, solo si existe. */}
-      {item.dueno ? <Text style={styles.pacienteItemInfo}>Dueño: {item.dueno}</Text> : null}
-    </TouchableOpacity>
-  );
-
   // Interfaz de la pantalla.
   return (
     // Contenedor principal.
@@ -330,7 +325,7 @@ export default function Reservas() {
       {/* Contenido desplazable. */}
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={[styles.content, {
+        contentContainerStyle={[anchoContenido, styles.content, {
           paddingTop: insets.top + 70,
           paddingBottom: 80 + insets.bottom,
         }]}
@@ -341,28 +336,26 @@ export default function Reservas() {
         {/* Título. */}
         <Text style={styles.title}>Crear Reserva</Text>
 
-        {/* Nombre de la mascota con botón de autocompletar */}
-        {/* Fila con el campo y el botón. */}
-        <View style={styles.autocompleteRow}>
-          {/* Campo del nombre de la mascota. */}
-          <TextInput
-            style={styles.inputAutocomplete}
-            placeholder="Nombre de la mascota"
-            value={nombreMascota}
-            onChangeText={setNombreMascota}
-          />
-          {/* Botón que abre la ventana de autocompletar. */}
-          <Button mode="contained" onPress={abrirAutocompletar} style={styles.botonAutocompletar}>
-            Autocompletar
-          </Button>
-        </View>
+        {/* Nombre de la mascota: al escribir sugiere pacientes y al elegir uno pone también el dueño. */}
+        <AutocompleteInput
+          style={styles.input}
+          placeholder="Nombre de la mascota"
+          placeholderTextColor="#4B5563"
+          value={nombreMascota}
+          onChangeText={setNombreMascota}
+          sugerencias={sugerenciasMascota}
+          onAceptar={(s) => s.dato && seleccionarPaciente(s.dato)}
+        />
 
-        {/* Campo del nombre del dueño. */}
-        <TextInput
+        {/* Campo del nombre del dueño (con sugerencias). */}
+        <AutocompleteInput
           style={styles.input}
           placeholder="Nombre del dueño"
+          placeholderTextColor="#4B5563"
           value={nombreDueno}
           onChangeText={setNombreDueno}
+          sugerencias={sugerenciasDueno}
+          onAceptar={(s) => setNombreDueno(s.etiqueta)}
         />
 
         {/* Campo de fecha: al tocarlo se abre el calendario */}
@@ -378,6 +371,7 @@ export default function Reservas() {
         <TextInput
           style={styles.input}
           placeholder="Hora (hh:mm)"
+          placeholderTextColor="#4B5563"
           value={hora}
           onChangeText={setHora}
         />
@@ -385,6 +379,7 @@ export default function Reservas() {
         <TextInput
           style={styles.input}
           placeholder="Servicio (ej: Consulta, Vacunación)"
+          placeholderTextColor="#4B5563"
           value={servicio}
           onChangeText={setServicio}
         />
@@ -415,8 +410,13 @@ export default function Reservas() {
             <View key={r.id} style={styles.reservaItem}>
               {/* Fila con mascota, dueño, fecha, hora y servicio, con icono de calendario. */}
               <List.Item
+                style={styles.reservaInfo}
                 title={r.mascota}
+                titleNumberOfLines={1}
+                titleStyle={{ color: '#111827', fontWeight: '600' }}
                 description={`Dueño: ${r.dueño} | ${r.fecha} ${r.hora} | ${r.servicio}`}
+                descriptionStyle={{ color: '#4B5563' }}
+                descriptionNumberOfLines={3}
                 left={() => <List.Icon icon="calendar" />}
               />
               {/* Botón rojo para eliminar la reserva. */}
@@ -426,6 +426,8 @@ export default function Reservas() {
                 onPress={() => eliminarReserva(r.id)}
                 style={styles.botonEliminar}
                 buttonColor="#ff4444"
+                textColor="#fff"
+                compact
               >
                 Eliminar
               </Button>
@@ -433,43 +435,6 @@ export default function Reservas() {
           ))
         )}
       </ScrollView>
-
-      {/* Ventana para elegir un paciente (autocompletar) */}
-      {/* Ventana que ocupa toda la pantalla, aparece deslizándose. */}
-      <Modal
-        // Visible si modalAutocompletar es true.
-        visible={modalAutocompletar}
-        animationType="slide"
-        transparent={false}
-        // Al presionar "atrás" en Android, la cierra.
-        onRequestClose={() => setModalAutocompletar(false)}
-      >
-        {/* Contenido de la ventana. */}
-        <View style={styles.modalContainer}>
-          {/* Encabezado con título y botón de cerrar. */}
-          <View style={styles.modalHeader}>
-            {/* Título. */}
-            <Text style={styles.modalTitle}>Seleccionar Paciente</Text>
-            {/* Botón que cierra la ventana. */}
-            <Button mode="contained" onPress={() => setModalAutocompletar(false)} style={styles.modalClose}>
-              Cerrar
-            </Button>
-          </View>
-          {/* Si no hay pacientes muestra un aviso; si hay, muestra la lista. */}
-          {pacientesDisponibles.length === 0 ? (
-            // Aviso de lista vacía.
-            <Text style={styles.modalEmpty}>No hay pacientes registrados. Crea uno primero.</Text>
-          ) : (
-            // Lista de pacientes para elegir.
-            <FlatList
-              data={pacientesDisponibles}
-              keyExtractor={(item) => item.id}
-              renderItem={renderPacienteItem}
-              style={styles.modalList}
-            />
-          )}
-        </View>
-      </Modal>
 
       {/* Ventana con el calendario para elegir la fecha */}
       {/* Ventana transparente con el calendario. */}
@@ -491,7 +456,7 @@ export default function Reservas() {
               <Text style={styles.fechaModalTitle}>Seleccionar Fecha</Text>
               {/* Botón que cierra el calendario. */}
               <TouchableOpacity onPress={() => setMostrarModalFecha(false)}>
-                <Text style={styles.fechaModalClose}>�o.</Text>
+                <Text style={styles.fechaModalClose}>✕</Text>
               </TouchableOpacity>
             </View>
 
@@ -499,7 +464,7 @@ export default function Reservas() {
             <View style={styles.fechaNavRow}>
               {/* Botón para ir al mes anterior. */}
               <TouchableOpacity onPress={() => cambiarMes(-1)}>
-                <Text style={styles.fechaNavBtn}>�-?</Text>
+                <Text style={styles.fechaNavBtn}>◀</Text>
               </TouchableOpacity>
               {/* Nombre del mes y año que se muestra. */}
               <Text style={styles.fechaMesTitulo}>
@@ -507,7 +472,7 @@ export default function Reservas() {
               </Text>
               {/* Botón para ir al mes siguiente. */}
               <TouchableOpacity onPress={() => cambiarMes(1)}>
-                <Text style={styles.fechaNavBtn}>�-�</Text>
+                <Text style={styles.fechaNavBtn}>▶</Text>
               </TouchableOpacity>
             </View>
 
@@ -588,18 +553,20 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
   scrollView: { flex: 1 },
   content: { paddingHorizontal: 20 },
-  title: { fontSize: 24, fontWeight: 'bold', color: '#5e5d62', marginBottom: 20 },
-  subtitle: { fontSize: 18, fontWeight: 'bold', color: '#570707', marginTop: 20, marginBottom: 10, alignSelf: 'flex-start' },
-  input: { width: '100%', borderWidth: 1, borderColor: '#ccc', borderRadius: 10, padding: 10, marginTop: 10, backgroundColor: '#fff', color: '#111827' },
-  inputAutocomplete: { flex: 1, borderWidth: 1, borderColor: '#ccc', borderRadius: 10, padding: 10, backgroundColor: '#fff', color: '#111827' },
-  botonAutocompletar: { backgroundColor: '#0dd9ef', paddingHorizontal: 15 },
+  title: { fontSize: fs(24), fontWeight: 'bold', color: '#5e5d62', marginBottom: 20 },
+  subtitle: { fontSize: fs(18), fontWeight: 'bold', color: '#570707', marginTop: 20, marginBottom: 10, alignSelf: 'flex-start' },
+  input: { width: '100%', borderWidth: 1, borderColor: '#9CA3AF', borderRadius: 10, padding: 10, marginTop: 10, backgroundColor: '#fff', color: '#111827' },
   boton: { marginTop: 15, backgroundColor: '#570707', width: '100%' },
-  reservaItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
-  botonEliminar: { marginTop: 0, backgroundColor: '#ff4444', paddingHorizontal: 8 },
-  noReservas: { color: '#999', marginTop: 10 },
-  autocompleteRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  fechaPlaceholder: { fontSize: 16, color: '#999', padding: 10 },
-  fechaText: { fontSize: 16, color: '#333', padding: 10 },
+  // Tarjeta de reserva: la info se encoge y el botón siempre queda visible a la derecha.
+  reservaItem: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8, marginBottom: 8,
+    backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#E5E7EB',
+  },
+  reservaInfo: { flex: 1, minWidth: 0, paddingVertical: 4 },
+  botonEliminar: { flexShrink: 0, marginTop: 0, backgroundColor: '#ff4444' },
+  noReservas: { color: '#4B5563', marginTop: 10 },
+  fechaPlaceholder: { fontSize: fs(16), color: '#4B5563', padding: 10 },
+  fechaText: { fontSize: fs(16), color: '#111827', padding: 10 },
   fechaInput: { cursor: 'pointer' },
   fechaModalOverlay: {
     flex: 1,
@@ -620,13 +587,13 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   fechaModalTitle: {
-    fontSize: 20,
+    fontSize: fs(20),
     fontWeight: 'bold',
     color: '#5e5d62',
   },
   fechaModalClose: {
-    fontSize: 22,
-    color: '#999',
+    fontSize: fs(22),
+    color: '#4B5563',
     padding: 5,
   },
   fechaNavRow: {
@@ -636,12 +603,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   fechaNavBtn: {
-    fontSize: 24,
+    fontSize: fs(24),
     color: '#5e5d62',
     padding: 10,
   },
   fechaMesTitulo: {
-    fontSize: 18,
+    fontSize: fs(18),
     fontWeight: 'bold',
     color: '#570707',
   },
@@ -651,10 +618,10 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   fechaSemanaDia: {
-    fontSize: 12,
-    color: '#999',
+    fontSize: fs(12),
+    color: '#4B5563',
     textAlign: 'center',
-    width: 35,
+    width: '14.28%',
   },
   fechaGrid: {
     flexDirection: 'row',
@@ -662,16 +629,15 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   fechaEmpty: {
-    width: 35,
-    height: 35,
+    width: '14.28%',
+    aspectRatio: 1,
   },
   fechaDia: {
-    width: 35,
-    height: 35,
+    width: '14.28%',
+    aspectRatio: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 18,
-    margin: 2,
+    borderRadius: 999,
   },
   fechaDiaHoy: {
     borderWidth: 2,
@@ -681,7 +647,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#bd1849',
   },
   fechaDiaTexto: {
-    fontSize: 14,
+    fontSize: fs(14),
     color: '#333',
   },
   fechaDiaTextoHoy: {
@@ -698,12 +664,12 @@ const styles = StyleSheet.create({
   },
   modalContainer: { flex: 1, backgroundColor: '#fafafa', paddingTop: 70, paddingHorizontal: 20 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
-  modalTitle: { fontSize: 22, fontWeight: 'bold', color: '#5e5d62' },
+  modalTitle: { fontSize: fs(22), fontWeight: 'bold', color: '#5e5d62' },
   modalClose: { backgroundColor: '#5e5d62', paddingHorizontal: 15 },
-  modalLoading: { fontSize: 16, color: '#5e5d62', textAlign: 'center', marginTop: 20 },
-  modalEmpty: { fontSize: 16, color: '#999', textAlign: 'center', marginTop: 20 },
+  modalLoading: { fontSize: fs(16), color: '#5e5d62', textAlign: 'center', marginTop: 20 },
+  modalEmpty: { fontSize: fs(16), color: '#999', textAlign: 'center', marginTop: 20 },
   modalList: { flex: 1 },
   pacienteItem: { backgroundColor: '#fff', borderRadius: 10, padding: 15, marginBottom: 10, elevation: 2 },
-  pacienteItemNombre: { fontSize: 18, fontWeight: 'bold', color: '#570707' },
-  pacienteItemInfo: { fontSize: 14, color: '#5e5d62', marginTop: 3 },
+  pacienteItemNombre: { fontSize: fs(18), fontWeight: 'bold', color: '#570707' },
+  pacienteItemInfo: { fontSize: fs(14), color: '#5e5d62', marginTop: 3 },
 });

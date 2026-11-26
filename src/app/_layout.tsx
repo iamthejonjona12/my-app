@@ -1,6 +1,8 @@
 // Layout raíz de la app: provee la sesión y la red, y decide qué pantallas se pueden ver.
 
 // Stack: navegador de pantallas apiladas de expo-router.
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import { Stack } from 'expo-router';
 // Componentes básicos de React Native.
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -94,6 +96,6 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     color: '#fff',
-    fontSize: 16,
+    fontSize: fs(16),
   },
 });

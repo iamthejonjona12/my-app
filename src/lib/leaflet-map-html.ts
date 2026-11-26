@@ -65,10 +65,17 @@ export function crearHtmlLeaflet(centro = MAPA_CENTRO_DEFECTO): string {
       enviar({ type: 'select', lat: e.latlng.lat, lng: e.latlng.lng });
     });
 
-    // Mensajes desde la app (por ejemplo, limpiar el marcador).
+    // Mueve el mapa a un punto y pone el marcador (lo usa la búsqueda de direcciones).
+    window.irA = function (lat, lng) {
+      ponerMarcador(lat, lng);
+      mapa.setView([lat, lng], 17);
+    };
+
+    // Mensajes desde la app: ir a un punto o limpiar el marcador.
     function recibir(ev) {
       try {
         var data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+        if (data && data.type === 'goto') { window.irA(data.lat, data.lng); }
         if (data && data.type === 'clear' && marcador) { mapa.removeLayer(marcador); marcador = null; }
       } catch (err) {}
     }
@@ -114,4 +121,67 @@ export async function obtenerDireccion(lat: number, lng: number): Promise<string
     }
   } catch {}
   return coordenadas;
+}
+
+// Sugerencia de dirección para el buscador.
+export type SugerenciaDireccion = { id: string; titulo: string; detalle: string; lat: number; lng: number };
+
+// Busca direcciones mientras se escribe (Photon, con Nominatim como respaldo).
+// Da prioridad a resultados cercanos al centro del mapa.
+export async function buscarDirecciones(texto: string, senal?: AbortSignal): Promise<SugerenciaDireccion[]> {
+  const q = texto.trim();
+  if (q.length < 3) return [];
+  const { lat, lng } = MAPA_CENTRO_DEFECTO;
+  try {
+    const r = await fetch(
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lat=${lat}&lon=${lng}&lang=default`,
+      { signal: senal }
+    );
+    if (r.ok) {
+      const d = await r.json();
+      const lista: SugerenciaDireccion[] = (d.features || []).map((f: any, i: number) => {
+        const p = f.properties || {};
+        const calle = [p.street, p.housenumber].filter(Boolean).join(' ');
+        const titulo = p.name && p.name !== p.street ? p.name : calle || p.name || p.city || q;
+        const detalle = [titulo !== calle ? calle : '', p.district || p.locality, p.city, p.state, p.country]
+          .filter(Boolean)
+          .join(', ');
+        const [lon2, lat2] = f.geometry?.coordinates || [0, 0];
+        return { id: `${p.osm_type}${p.osm_id}-${i}`, titulo, detalle, lat: lat2, lng: lon2 };
+      });
+      // Quita resultados repetidos (mismo nombre y misma zona).
+      const vistos = new Set<string>();
+      const unicos = lista.filter((s) => {
+        const clave = `${s.titulo}|${s.detalle}`;
+        if (vistos.has(clave)) return false;
+        vistos.add(clave);
+        return true;
+      });
+      if (unicos.length) return unicos;
+    }
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') throw e;
+  }
+  try {
+    const r = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=6&accept-language=es`,
+      { signal: senal, headers: { 'User-Agent': 'FichavetApp/1.0', Accept: 'application/json' } }
+    );
+    if (r.ok) {
+      const d = await r.json();
+      return (d as any[]).map((n) => {
+        const partes = String(n.display_name || '').split(', ');
+        return {
+          id: String(n.place_id),
+          titulo: partes[0] || q,
+          detalle: partes.slice(1).join(', '),
+          lat: parseFloat(n.lat),
+          lng: parseFloat(n.lon),
+        };
+      });
+    }
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') throw e;
+  }
+  return [];
 }

@@ -1,14 +1,23 @@
 // Versión web del mapa Leaflet: usa un iframe (react-native-webview no funciona en web).
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { crearHtmlLeaflet, obtenerDireccion } from '../lib/leaflet-map-html';
 import type { LeafletMapPickerProps } from './leaflet-map-picker';
 
-export default function LeafletMapPicker({ onSelect, height = 260 }: LeafletMapPickerProps) {
+export default function LeafletMapPicker({ onSelect, height = 260, ubicacion }: LeafletMapPickerProps) {
   const html = useMemo(() => crearHtmlLeaflet(), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const onSelectRef = useRef(onSelect);
   const [buscando, setBuscando] = useState(false);
+  const [listo, setListo] = useState(false);
+
+  // Mueve el mapa cuando llega una ubicación nueva (y el mapa ya cargó).
+  useEffect(() => {
+    if (!listo || !ubicacion) return;
+    iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ type: 'goto', lat: ubicacion.lat, lng: ubicacion.lng }), '*');
+  }, [listo, ubicacion]);
 
   // Mantiene el callback actualizado sin volver a registrar el listener.
   useEffect(() => {
@@ -20,6 +29,7 @@ export default function LeafletMapPicker({ onSelect, height = 260 }: LeafletMapP
       if (ev.source !== iframeRef.current?.contentWindow) return;
       let data: any;
       try { data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; }
+      if (data?.type === 'ready') { setListo(true); return; }
       if (data?.type !== 'select') return;
       setBuscando(true);
       try {
@@ -69,5 +79,5 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 16,
   },
-  cargandoTexto: { color: '#fff', fontSize: 13 },
+  cargandoTexto: { color: '#fff', fontSize: fs(13) },
 });

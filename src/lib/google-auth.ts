@@ -153,6 +153,24 @@ export function mensajeErrorGoogle(error: unknown) {
     return "El inicio de sesi\u00f3n con Google no est\u00e1 habilitado en Firebase.";
   }
 
-  // Mensaje por defecto para cualquier otro error.
-  return "No se pudo iniciar sesi\u00f3n con Google. Int\u00e9ntalo de nuevo.";
+  if (code === "12500" || code === "SIGN_IN_FAILED") {
+    return "Google rechaz\u00f3 el inicio de sesi\u00f3n (12500). Revisa la pantalla de consentimiento OAuth y el correo de asistencia del proyecto en Firebase.";
+  }
+
+  if (code === "7" || code === "NETWORK_ERROR") {
+    return "No se pudo conectar con Google. Revisa tu conexi\u00f3n a internet.";
+  }
+
+  if (code === "auth/invalid-credential") {
+    return "Firebase rechaz\u00f3 el token de Google. Verifica que el proveedor Google est\u00e9 habilitado en Firebase Authentication con el mismo ID de cliente web.";
+  }
+
+  if (code === "auth/user-disabled") {
+    return "Esta cuenta est\u00e1 deshabilitada.";
+  }
+
+  // Mensaje por defecto: incluye el c\u00f3digo y el detalle para poder diagnosticar.
+  const detalle = (error as { message?: string })?.message;
+  console.warn("Error de Google Sign-In:", code, detalle);
+  return `No se pudo iniciar sesi\u00f3n con Google. Int\u00e9ntalo de nuevo.\n\nC\u00f3digo: ${code ?? "desconocido"}${detalle ? `\n${detalle}` : ""}`;
 }

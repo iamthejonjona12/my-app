@@ -1,5 +1,7 @@
 // Texto que usa los colores del tema y estilos predefinidos (título, subtítulo, enlace, código...).
 
+// Tamaño de letra adaptado al ancho de la pantalla.
+import { fs } from '@/constants/responsive';
 import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
@@ -37,42 +39,42 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 // Estilos para cada tipo de texto.
 const styles = StyleSheet.create({
   small: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: fs(14),
+    lineHeight: fs(20),
     fontWeight: 500,
   },
   smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: fs(14),
+    lineHeight: fs(20),
     fontWeight: 700,
   },
   default: {
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: fs(16),
+    lineHeight: fs(24),
     fontWeight: 500,
   },
   title: {
-    fontSize: 48,
+    fontSize: fs(48),
     fontWeight: 600,
-    lineHeight: 52,
+    lineHeight: fs(52),
   },
   subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
+    fontSize: fs(32),
+    lineHeight: fs(44),
     fontWeight: 600,
   },
   link: {
-    lineHeight: 30,
-    fontSize: 14,
+    lineHeight: fs(30),
+    fontSize: fs(14),
   },
   linkPrimary: {
-    lineHeight: 30,
-    fontSize: 14,
+    lineHeight: fs(30),
+    fontSize: fs(14),
     color: '#3c87f7',
   },
   code: {
     fontFamily: Fonts.mono,
     fontWeight: Platform.select({ android: 700 }) ?? 500,
-    fontSize: 12,
+    fontSize: fs(12),
   },
 });
