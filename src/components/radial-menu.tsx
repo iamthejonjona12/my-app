@@ -51,7 +51,12 @@ const GRANATE = '#570707';
 // Ángulo 0° = hacia arriba desde la esquina; 90° = hacia la derecha.
 const ANG_MIN = 6; // primer ángulo visible
 const ANG_MAX = 84; // último ángulo visible
-const rad = (g: number) => (g * Math.PI) / 180;
+// 'worklet': se usa dentro de las animaciones, que en el teléfono corren en el hilo de UI.
+// Sin esta marca, Reanimated no puede llamarla desde ahí y la app se cierra.
+const rad = (g: number) => {
+  'worklet';
+  return (g * Math.PI) / 180;
+};
 
 // Estado del deslizamiento de la banda (fuera de React: no provoca renders).
 class EstadoDeslizar {

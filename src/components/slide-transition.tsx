@@ -46,16 +46,20 @@ interface Props {
 // Contenedor animado que reproduce la transición cada vez que la pantalla gana el foco.
 export function SlideTransition({ efecto = 'desvanecer', navigation, children }: Props) {
   // Indica si la pantalla está visible (enfocada).
-  const [enfocada, setEnfocada] = useState(navigation.isFocused());
+  // Empieza en false y se lee el foco real en el efecto (no durante el render).
+  const [enfocada, setEnfocada] = useState(false);
 
   // Escucha cuándo la pantalla gana o pierde el foco.
   useEffect(() => {
+    // Estado inicial del foco, leído después del render (en el siguiente cuadro).
+    const cuadro = requestAnimationFrame(() => setEnfocada(navigation.isFocused()));
     // Al ganar el foco se marca como enfocada.
     const quitarFocus = navigation.addListener('focus', () => setEnfocada(true));
     // Al perderlo se marca como no enfocada.
     const quitarBlur = navigation.addListener('blur', () => setEnfocada(false));
     // Limpia los listeners al desmontar.
     return () => {
+      cancelAnimationFrame(cuadro);
       quitarFocus();
       quitarBlur();
     };
