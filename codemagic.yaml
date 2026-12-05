@@ -1,0 +1,95 @@
+# Configuración de Codemagic para compilar FichavetApp en iPhone (.ipa).
+# Codemagic lee este archivo desde la raíz del repositorio de GitHub.
+
+workflows:
+  ios-release:
+    # Nombre que se ve en Codemagic.
+    name: iOS Release (IPA)
+    # Tiempo máximo de la compilación, en minutos.
+    max_build_duration: 120
+    # Mac con chip M2 donde se compila.
+    instance_type: mac_mini_m2
+
+    integrations:
+      # Nombre de la clave de App Store Connect que agregas en Codemagic
+      # (Team settings > Team integrations > Developer Portal > Manage keys).
+      # Si le pones otro nombre allí, cámbialo aquí también.
+      app_store_connect: codemagic
+
+    environment:
+      groups:
+        # Grupo de variables secretas creado en Codemagic.
+        # Debe tener EXPO_PUBLIC_GROQ_API_KEY (la clave de la IA, marcada como "Secret").
+        - fichavet
+      ios_signing:
+        # Firma para App Store / TestFlight. Codemagic descarga o crea
+        # el certificado y el perfil automáticamente con la clave de App Store Connect.
+        distribution_type: app_store
+        # Identificador de la app (el mismo de app.json).
+        bundle_identifier: com.iamthejonyjona12.myapp
+      vars:
+        # ID numérico de la app en App Store Connect
+        # (App Store Connect > tu app > Información de la app > Apple ID).
+        # Si lo dejas vacío, se usa el número de compilación de Codemagic.
+        APP_STORE_APPLE_ID: ""
+      # Versiones de herramientas.
+      node: latest
+      xcode: latest
+      cocoapods: default
+
+    scripts:
+      - name: Instalar dependencias de npm
+        script: |
+          npm ci
+
+      - name: Generar el proyecto nativo de iOS (Expo prebuild)
+        script: |
+          npx expo prebuild --platform ios --clean
+
+      - name: Instalar dependencias de CocoaPods
+        script: |
+          cd ios && pod install
+
+      - name: Detectar workspace y scheme de Xcode
+        script: |
+          # Busca el .xcworkspace que creó prebuild (por ejemplo FichavetApp.xcworkspace).
+          WORKSPACE=$(basename "$(find ios -maxdepth 1 -name '*.xcworkspace' | head -1)")
+          # El scheme se llama igual que el workspace, sin la extensión.
+          SCHEME="${WORKSPACE%.xcworkspace}"
+          echo "Workspace: $WORKSPACE / Scheme: $SCHEME"
+          # Los guarda para los siguientes pasos.
+          echo "XCODE_WORKSPACE=$WORKSPACE" >> $CM_ENV
+          echo "XCODE_SCHEME=$SCHEME" >> $CM_ENV
+
+      - name: Configurar la firma en el proyecto de Xcode
+        script: |
+          xcode-project use-profiles
+
+      - name: Aumentar el número de compilación
+        script: |
+          # Si hay Apple ID, toma la última compilación subida y le suma 1.
+          if [ -n "$APP_STORE_APPLE_ID" ]; then
+            LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" || true)
+          fi
+          if [ -z "$LATEST" ]; then NUEVO=$BUILD_NUMBER; else NUEVO=$((LATEST + 1)); fi
+          echo "Número de compilación: $NUEVO"
+          cd ios && agvtool new-version -all "$NUEVO"
+
+      - name: Compilar el .ipa
+        script: |
+          xcode-project build-ipa \
+            --workspace "$CM_BUILD_DIR/ios/$XCODE_WORKSPACE" \
+            --scheme "$XCODE_SCHEME"
+
+    artifacts:
+      # El .ipa listo para descargar.
+      - build/ios/ipa/*.ipa
+      # Registros de Xcode por si algo falla.
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        # Sube el .ipa a TestFlight para instalarlo en el iPhone.
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false

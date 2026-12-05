@@ -63,7 +63,12 @@
       "expo-image",
       "@react-native-community/datetimepicker",
       "expo-apple-authentication",
-      "@react-native-google-signin/google-signin",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.293933500070-5smhibcgjtr7tlufmvh6m62c0c5ejg27"
+        }
+      ],
       "expo-secure-store"
     ],
     "experiments": {
