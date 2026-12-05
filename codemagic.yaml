@@ -18,7 +18,8 @@ workflows:
         # Debe tener EXPO_PUBLIC_GROQ_API_KEY (la clave de la IA, marcada como "Secret").
         - fichavet
       # Versiones de herramientas.
-      node: latest
+      # Node fijo (el mismo de la PC): con "latest" falla el prebuild al procesar los íconos (jimp-compact).
+      node: 26.7.0
       xcode: latest
       cocoapods: default
 
