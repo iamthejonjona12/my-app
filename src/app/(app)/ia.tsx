@@ -21,7 +21,7 @@ import { rutaCuenta } from '../../lib/account-paths';
 import { useAuth } from '../../context/auth-context';
 
 // Configuración de la API de Groq y tiempo mínimo entre mensajes (3 segundos).
-// Clave de la API de Groq.
+// Clave de la API de Groq: se lee del archivo .env.local (no se sube a GitHub).
 const GROQ_API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY ?? '';
 // Modelo de IA que se usa.
 const GROQ_MODEL = 'openai/gpt-oss-20b';
