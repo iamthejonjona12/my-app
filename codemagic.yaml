@@ -1,37 +1,22 @@
-# Configuración de Codemagic para compilar FichavetApp en iPhone (.ipa).
+# Configuración de Codemagic para compilar FichavetApp en iPhone (.ipa) SIN FIRMA.
+# No necesita cuenta de Apple Developer. El .ipa resultante se instala firmándolo
+# en tu PC con una herramienta como Sideloadly o AltStore (con tu Apple ID).
 # Codemagic lee este archivo desde la raíz del repositorio de GitHub.
 
 workflows:
-  ios-release:
+  ios-unsigned:
     # Nombre que se ve en Codemagic.
-    name: iOS Release (IPA)
+    name: iOS IPA sin firma
     # Tiempo máximo de la compilación, en minutos.
     max_build_duration: 120
     # Mac con chip M2 donde se compila.
     instance_type: mac_mini_m2
-
-    integrations:
-      # Nombre de la clave de App Store Connect que agregas en Codemagic
-      # (Team settings > Team integrations > Developer Portal > Manage keys).
-      # Si le pones otro nombre allí, cámbialo aquí también.
-      app_store_connect: codemagic
 
     environment:
       groups:
         # Grupo de variables secretas creado en Codemagic.
         # Debe tener EXPO_PUBLIC_GROQ_API_KEY (la clave de la IA, marcada como "Secret").
         - fichavet
-      ios_signing:
-        # Firma para App Store / TestFlight. Codemagic descarga o crea
-        # el certificado y el perfil automáticamente con la clave de App Store Connect.
-        distribution_type: app_store
-        # Identificador de la app (el mismo de app.json).
-        bundle_identifier: com.iamthejonyjona12.myapp
-      vars:
-        # ID numérico de la app en App Store Connect
-        # (App Store Connect > tu app > Información de la app > Apple ID).
-        # Si lo dejas vacío, se usa el número de compilación de Codemagic.
-        APP_STORE_APPLE_ID: ""
       # Versiones de herramientas.
       node: latest
       xcode: latest
@@ -61,35 +46,33 @@ workflows:
           echo "XCODE_WORKSPACE=$WORKSPACE" >> $CM_ENV
           echo "XCODE_SCHEME=$SCHEME" >> $CM_ENV
 
-      - name: Configurar la firma en el proyecto de Xcode
+      - name: Compilar la app sin firma
         script: |
-          xcode-project use-profiles
+          # Hace que el paso falle si xcodebuild falla (aunque se use "tee").
+          set -o pipefail
+          # Compila en modo Release para iPhone real, con la firma desactivada.
+          xcodebuild \
+            -workspace "ios/$XCODE_WORKSPACE" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath "$CM_BUILD_DIR/build/ios/$XCODE_SCHEME.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" | tee /tmp/xcodebuild.log
 
-      - name: Aumentar el número de compilación
+      - name: Empaquetar el .ipa
         script: |
-          # Si hay Apple ID, toma la última compilación subida y le suma 1.
-          if [ -n "$APP_STORE_APPLE_ID" ]; then
-            LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" || true)
-          fi
-          if [ -z "$LATEST" ]; then NUEVO=$BUILD_NUMBER; else NUEVO=$((LATEST + 1)); fi
-          echo "Número de compilación: $NUEVO"
-          cd ios && agvtool new-version -all "$NUEVO"
-
-      - name: Compilar el .ipa
-        script: |
-          xcode-project build-ipa \
-            --workspace "$CM_BUILD_DIR/ios/$XCODE_WORKSPACE" \
-            --scheme "$XCODE_SCHEME"
+          # Un .ipa es un zip con la app dentro de una carpeta llamada "Payload".
+          mkdir -p Payload build/ios/ipa
+          cp -R "build/ios/$XCODE_SCHEME.xcarchive/Products/Applications/"*.app Payload/
+          zip -qr "build/ios/ipa/$XCODE_SCHEME-sin-firma.ipa" Payload
+          ls -lh build/ios/ipa
 
     artifacts:
-      # El .ipa listo para descargar.
+      # El .ipa sin firma, listo para descargar.
       - build/ios/ipa/*.ipa
-      # Registros de Xcode por si algo falla.
-      - /tmp/xcodebuild_logs/*.log
-
-    publishing:
-      app_store_connect:
-        # Sube el .ipa a TestFlight para instalarlo en el iPhone.
-        auth: integration
-        submit_to_testflight: true
-        submit_to_app_store: false
+      # Registro de Xcode por si algo falla.
+      - /tmp/xcodebuild.log
