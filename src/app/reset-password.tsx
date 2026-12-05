@@ -133,6 +133,11 @@ export default function ResetPassword() {
             )}
           </TouchableOpacity>
 
+          {/* Enlace para recuperar la cuenta con el número de teléfono. */}
+          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push("/phone-recovery")}>
+            <Text style={styles.footer}>Recuperar con mi número de teléfono</Text>
+          </TouchableOpacity>
+
           {/* Enlace para volver al inicio de sesión */}
           {/* Botón de texto para volver al login. */}
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.replace("/login")}>

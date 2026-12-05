@@ -17,6 +17,7 @@ import { SlideTransition, type EfectoTransicion } from '../components/slide-tran
 const EFECTOS_AUTH: Record<string, EfectoTransicion> = {
   register: 'cubo',
   'reset-password': 'voltear',
+  'phone-recovery': 'voltear',
 };
 
 // Navegador principal que protege las rutas según si hay sesión iniciada.
@@ -61,6 +62,8 @@ function RootNavigator() {
         <Stack.Screen name="register" options={{ animation: 'none' }} />
         {/* Pantalla para recuperar la contraseña. */}
         <Stack.Screen name="reset-password" options={{ animation: 'none' }} />
+        {/* Pantalla para recuperar la cuenta con el número de teléfono. */}
+        <Stack.Screen name="phone-recovery" options={{ animation: 'none' }} />
       </Stack.Protected>
       {/* Pantallas de la app visibles solo con sesión iniciada */}
       <Stack.Protected guard={!!user}>
