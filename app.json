@@ -66,7 +66,7 @@
       [
         "@react-native-google-signin/google-signin",
         {
-          "iosUrlScheme": "com.googleusercontent.apps.293933500070-5smhibcgjtr7tlufmvh6m62c0c5ejg27"
+          "iosUrlScheme": "com.googleusercontent.apps.293933500070-28l5lr7rs33vucbft01gl540j4324i4o"
         }
       ],
       "expo-secure-store"

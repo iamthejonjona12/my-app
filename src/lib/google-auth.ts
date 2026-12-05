@@ -16,7 +16,7 @@ import { auth } from "../firebaseConfig";
 const WEB_CLIENT_ID =
   "293933500070-evqsbtgu81u8h2p4qut3svlb2eb7973l.apps.googleusercontent.com";
 const IOS_CLIENT_ID =
-  "293933500070-5smhibcgjtr7tlufmvh6m62c0c5ejg27.apps.googleusercontent.com";
+  "293933500070-28l5lr7rs33vucbft01gl540j4324i4o.apps.googleusercontent.com";
 
 // Códigos de error para cancelación y para falta de Google Play Services.
 const CANCELACION_CODES = ["SIGN_IN_CANCELLED", "-5"];
